@@ -111,9 +111,7 @@ const Footer = () => {
             <p className="text-gray-400 text-sm">
               © {currentYear} Nishant Sharma. All rights reserved.
             </p>
-            <p className="text-gray-400 text-xs mt-1">
-              Crafted with <span className="text-amber-400">❤</span> using React, Tailwind CSS & Framer Motion
-            </p>
+            
           </div>
 
           {/* Scroll to Top Button */}
