@@ -33,7 +33,7 @@ const Resume = () => {
     <div className="relative min-h-screen bg-canvas text-ink transition-colors duration-300">
       <PageBackground />
 
-      <div className="relative z-10 max-w-5xl mx-auto px-4 sm:px-6 pt-8 pb-20">
+      <div className="relative z-10 max-w-5xl mx-auto pl-4 pr-14 sm:pl-6 sm:pr-20 pt-8 pb-20">
         {/* Top Action Bar */}
         <header className="flex flex-wrap items-center justify-between gap-4 pb-6 border-b border-[var(--surface-border)] print:hidden">
           <div className="flex items-center gap-3">

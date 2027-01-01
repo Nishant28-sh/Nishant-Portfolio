@@ -1,16 +1,14 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { ArrowUpRight, Command, Menu, Moon, Sun, X } from 'lucide-react';
+import { ArrowUpRight, Command, Menu, X } from 'lucide-react';
 import { navLinks, profile } from '@/data/portfolio';
-import { useTheme } from './ThemeProvider';
 
 interface HeaderProps {
   onOpenCommand: () => void;
 }
 
 const Header = ({ onOpenCommand }: HeaderProps) => {
-  const { theme, toggleTheme } = useTheme();
   const [scrolled, setScrolled] = useState(false);
   const [activeSection, setActiveSection] = useState<string>('');
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -86,7 +84,7 @@ const Header = ({ onOpenCommand }: HeaderProps) => {
   };
 
   return (
-    <header className="fixed top-0 left-0 right-0 z-50 px-4 pt-4 sm:pt-5 pointer-events-none">
+    <header className="fixed top-0 left-0 right-0 z-50 pl-4 pr-14 sm:pr-16 lg:pr-20 pt-4 sm:pt-5 pointer-events-none">
       <div className="max-w-6xl mx-auto flex items-center justify-between gap-3 pointer-events-auto">
         {/* Brand pill */}
         <a
@@ -143,31 +141,6 @@ const Header = ({ onOpenCommand }: HeaderProps) => {
 
         {/* Right Actions */}
         <div className="flex items-center gap-2">
-          {/* Theme Switcher */}
-          <button
-            type="button"
-            onClick={toggleTheme}
-            aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`}
-            title={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`}
-            className="theme-pill flex items-center justify-center w-9 h-9 rounded-full text-ink-secondary hover:text-[var(--brand-text)] transition-all"
-          >
-            <AnimatePresence mode="wait" initial={false}>
-              <motion.span
-                key={theme}
-                initial={{ opacity: 0, rotate: -45, scale: 0.7 }}
-                animate={{ opacity: 1, rotate: 0, scale: 1 }}
-                exit={{ opacity: 0, rotate: 45, scale: 0.7 }}
-                transition={{ duration: 0.16 }}
-              >
-                {theme === 'dark' ? (
-                  <Sun className="w-4 h-4" />
-                ) : (
-                  <Moon className="w-4 h-4" />
-                )}
-              </motion.span>
-            </AnimatePresence>
-          </button>
-
           <button
             type="button"
             onClick={onOpenCommand}

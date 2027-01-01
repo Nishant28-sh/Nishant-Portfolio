@@ -358,6 +358,88 @@
     -webkit-mask-image: linear-gradient(to right, transparent, #000 10%, #000 90%, transparent);
   }
 
+  /* Cinematic GPU-accelerated ambient background animations */
+  @keyframes aurora-drift-1 {
+    0%, 100% {
+      transform: translate3d(0, 0, 0) scale(1);
+    }
+    50% {
+      transform: translate3d(4vw, 3vh, 0) scale(1.12);
+    }
+  }
+
+  @keyframes aurora-drift-2 {
+    0%, 100% {
+      transform: translate3d(0, 0, 0) scale(1);
+    }
+    50% {
+      transform: translate3d(-4vw, -3vh, 0) scale(1.09);
+    }
+  }
+
+  @keyframes ken-burns-slow {
+    0%, 100% {
+      transform: scale(1.02) translate3d(0, 0, 0);
+    }
+    50% {
+      transform: scale(1.09) translate3d(-1.2%, -1%, 0);
+    }
+  }
+
+  @keyframes beam-slide-x {
+    0% {
+      transform: translateX(-100%);
+      opacity: 0;
+    }
+    15% {
+      opacity: 0.7;
+    }
+    85% {
+      opacity: 0.7;
+    }
+    100% {
+      transform: translateX(220vw);
+      opacity: 0;
+    }
+  }
+
+  @keyframes beam-slide-y {
+    0% {
+      transform: translateY(-100%);
+      opacity: 0;
+    }
+    15% {
+      opacity: 0.6;
+    }
+    85% {
+      opacity: 0.6;
+    }
+    100% {
+      transform: translateY(200vh);
+      opacity: 0;
+    }
+  }
+
+  .animate-aurora-1 {
+    animation: aurora-drift-1 22s ease-in-out infinite;
+  }
+
+  .animate-aurora-2 {
+    animation: aurora-drift-2 28s ease-in-out infinite;
+  }
+
+  .animate-ken-burns {
+    animation: ken-burns-slow 32s ease-in-out infinite;
+  }
+
+  .animate-beam-x {
+    animation: beam-slide-x 14s linear infinite;
+  }
+
+  .animate-beam-y {
+    animation: beam-slide-y 18s linear infinite;
+  }
+
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after {
       animation-duration: 0.01ms !important;

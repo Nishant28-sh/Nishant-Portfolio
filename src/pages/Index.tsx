@@ -10,6 +10,7 @@ const CommandPalette = lazy(() => import('@/components/CommandPalette'));
 const loadAbout = () => import('@/components/About');
 const loadExperience = () => import('@/components/Experience');
 const loadSkills = () => import('@/components/Skills');
+const loadBanner = () => import('@/components/AtmosphericBanner');
 const loadProjects = () => import('@/components/Projects');
 const loadAchievements = () => import('@/components/Achievements');
 const loadContact = () => import('@/components/Contact');
@@ -39,6 +40,7 @@ const Index = () => {
           <LazySection id="about" loader={loadAbout} minHeightClass="min-h-[420px]" />
           <LazySection id="experience" loader={loadExperience} minHeightClass="min-h-[380px]" />
           <LazySection id="skills" loader={loadSkills} minHeightClass="min-h-[420px]" />
+          <LazySection loader={loadBanner} minHeightClass="min-h-[240px]" />
           <LazySection id="projects" loader={loadProjects} minHeightClass="min-h-[520px]" />
           <LazySection
             id="achievements"

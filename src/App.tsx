@@ -2,6 +2,7 @@ import { Suspense, lazy } from 'react';
 import { Toaster as Sonner } from '@/components/ui/sonner';
 import { BrowserRouter, Route, Routes } from 'react-router-dom';
 import { ThemeProvider, useTheme } from '@/components/ThemeProvider';
+import ThemePullCord from '@/components/ThemePullCord';
 
 const Index = lazy(() => import('./pages/Index'));
 const Resume = lazy(() => import('./pages/Resume'));
@@ -23,6 +24,7 @@ const AppShell = () => {
   return (
     <>
       <Sonner position="bottom-right" theme={theme} richColors />
+      <ThemePullCord />
       <BrowserRouter>
         <Suspense fallback={<RouteFallback />}>
           <Routes>

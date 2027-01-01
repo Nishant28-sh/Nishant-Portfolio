@@ -200,9 +200,18 @@ const Hero = ({ onOpenCommand }: HeroProps) => {
             initial={{ opacity: 0, clipPath: 'inset(14% 0% 0% 0% round 16px)' }}
             animate={{ opacity: 1, clipPath: 'inset(0% 0% 0% 0% round 16px)' }}
             transition={{ duration: 0.95, delay: 0.25, ease: STUDIO_EASE }}
-            className="lg:col-span-4 max-w-xs sm:max-w-sm lg:max-w-none w-full mx-auto lg:mx-0"
+            className="lg:col-span-4 max-w-xs sm:max-w-sm lg:max-w-none w-full mx-auto lg:mx-0 relative"
           >
-            <div className="group relative overflow-hidden rounded-2xl border border-[var(--surface-border-strong)] bg-[var(--surface-subtle)]">
+            {/* Subtle ambient halo behind portrait */}
+            <div
+              aria-hidden="true"
+              className="animate-aurora-2 absolute -inset-4 rounded-3xl blur-3xl opacity-55 -z-10 pointer-events-none"
+              style={{
+                background:
+                  'radial-gradient(circle, var(--glow-primary) 0%, transparent 72%)',
+              }}
+            />
+            <div className="group relative overflow-hidden rounded-2xl border border-[var(--surface-border-strong)] bg-[var(--surface-subtle)] shadow-2xl shadow-black/25">
               <div className="aspect-[4/5] relative overflow-hidden">
                 <LazyImage
                   src={profile.avatarWebp}

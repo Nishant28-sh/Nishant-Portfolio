@@ -1,18 +1,18 @@
 <!doctype html>
-<html lang="en" class="dark">
+<html lang="en" class="light">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <script>
       (function () {
         try {
-          var saved = localStorage.getItem("nishant-portfolio-theme");
-          var theme = saved === "light" || saved === "dark" ? saved : "dark";
+          var saved = localStorage.getItem("nishant-portfolio-theme-v2");
+          var theme = saved === "dark" || saved === "light" ? saved : "light";
           document.documentElement.classList.remove("light", "dark");
           document.documentElement.classList.add(theme);
           document.documentElement.style.colorScheme = theme;
         } catch (e) {
-          document.documentElement.classList.add("dark");
+          document.documentElement.classList.add("light");
         }
       })();
     </script>
@@ -44,7 +44,7 @@
       content="Portfolio of Nishant Sharma, Full Stack Software Engineer building scalable web applications with React, TypeScript, Node.js, Java, and Spring Boot."
     />
     <meta name="author" content="Nishant Sharma" />
-    <meta name="theme-color" content="#06070a" />
+    <meta name="theme-color" content="#f5f2eb" />
     <meta name="application-name" content="Nishant Sharma Portfolio" />
     <link rel="canonical" href="https://www.nishantsharmaa.in/" />
 

@@ -8,15 +8,15 @@ interface ThemeContextValue {
   setTheme: (theme: Theme) => void;
 }
 
-const STORAGE_KEY = 'nishant-portfolio-theme';
+const STORAGE_KEY = 'nishant-portfolio-theme-v2';
 
 const ThemeContext = createContext<ThemeContextValue | null>(null);
 
 const getInitialTheme = (): Theme => {
-  if (typeof window === 'undefined') return 'dark';
+  if (typeof window === 'undefined') return 'light';
   const saved = window.localStorage.getItem(STORAGE_KEY);
   if (saved === 'light' || saved === 'dark') return saved;
-  return 'dark';
+  return 'light';
 };
 
 export const ThemeProvider = ({ children }: { children: ReactNode }) => {
@@ -31,7 +31,7 @@ export const ThemeProvider = ({ children }: { children: ReactNode }) => {
 
     const metaTheme = document.querySelector('meta[name="theme-color"]');
     if (metaTheme) {
-      metaTheme.setAttribute('content', theme === 'dark' ? '#06070a' : '#f7f6f2');
+      metaTheme.setAttribute('content', theme === 'dark' ? '#0a0a0a' : '#f5f2eb');
     }
   }, [theme]);
 
