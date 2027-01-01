@@ -1,167 +1,259 @@
-import { Typewriter } from 'react-simple-typewriter';
-import { motion } from 'framer-motion';
-import { FaChevronDown } from 'react-icons/fa';
+import { useEffect, useRef, useState } from 'react';
+import { motion, useScroll, useTransform } from 'framer-motion';
+import { ArrowDownRight, ArrowUpRight, Command, Github, Linkedin, Twitter } from 'lucide-react';
+import { profile } from '@/data/portfolio';
+import LazyImage from './LazyImage';
+import {
+  AnimatedCounter,
+  Magnetic,
+  RevealLine,
+  ScrollRule,
+  STUDIO_EASE,
+} from './MotionPrimitives';
 
-const Hero = () => {
+const useIstTime = () => {
+  const [time, setTime] = useState('');
+  useEffect(() => {
+    const update = () => {
+      try {
+        setTime(
+          new Intl.DateTimeFormat('en-IN', {
+            timeZone: 'Asia/Kolkata',
+            hour: '2-digit',
+            minute: '2-digit',
+            hour12: true,
+          }).format(new Date())
+        );
+      } catch {
+        setTime('IST');
+      }
+    };
+    update();
+    const id = window.setInterval(update, 30000);
+    return () => window.clearInterval(id);
+  }, []);
+  return time;
+};
+
+interface HeroProps {
+  onOpenCommand: () => void;
+}
+
+const Hero = ({ onOpenCommand }: HeroProps) => {
+  const sectionRef = useRef<HTMLElement>(null);
+  const istTime = useIstTime();
+
+  const { scrollYProgress } = useScroll({
+    target: sectionRef,
+    offset: ['start start', 'end start'],
+  });
+
+  const portraitY = useTransform(scrollYProgress, [0, 1], [0, 56]);
+  const headlineY = useTransform(scrollYProgress, [0, 1], [0, 28]);
+
+  const socials = [
+    { icon: Github, href: profile.socials.github, label: 'GitHub' },
+    { icon: Linkedin, href: profile.socials.linkedin, label: 'LinkedIn' },
+    { icon: Twitter, href: profile.socials.twitter, label: 'X' },
+  ];
+
+  const metrics = [
+    { value: 4000, suffix: '+', label: 'Peak users on IDEAS 4.0' },
+    { value: 86, suffix: '', label: 'Projects ranked via Bayesian' },
+    { value: 500, suffix: '+', label: 'Residents on Enclave Portal' },
+    { value: 90, suffix: '+', label: 'Lighthouse performance score' },
+  ];
+
   return (
-    <section className="min-h-screen flex flex-col items-center justify-center relative overflow-hidden pt-24 pb-16 px-4">
-      {/* ================= SEO TEXT (INVISIBLE BUT GOOGLE-READABLE) ================= */}
-      <h1 className="sr-only">Nishant Sharma</h1>
-      <h2 className="sr-only">
-        Software Engineer | Full Stack Developer
-      </h2>
-      <p className="sr-only">
-        Nishant Sharma is a Full Stack Developer skilled in MERN Stack, 
-        Java, and Spring Boot. This is his official portfolio website.
-      </p>
-      {/* =========================================================================== */}
-      {/* Animated Circular Borders - Main Feature */}
-      <div className="absolute inset-0 overflow-hidden pointer-events-none flex items-center justify-center z-10">
-        {/* Outer rotating circle - Large */}
-        <motion.div 
-          animate={{ rotate: 360 }}
-          transition={{ duration: 60, repeat: Infinity, ease: 'linear' }}
-          className="absolute w-[900px] h-[900px] rounded-full border-2 border-amber-500/30"
-        />
-        
-        {/* Middle rotating circle */}
-        <motion.div 
-          animate={{ rotate: -360 }}
-          transition={{ duration: 50, repeat: Infinity, ease: 'linear' }}
-          className="absolute w-[700px] h-[700px] rounded-full border border-amber-400/20"
-        />
-        
-        {/* Inner rotating circle */}
-        <motion.div 
-          animate={{ rotate: 360 }}
-          transition={{ duration: 40, repeat: Infinity, ease: 'linear' }}
-          className="absolute w-[500px] h-[500px] rounded-full border border-amber-300/15"
-        />
-
-        {/* Decorative dots around circles */}
-        <motion.div 
-          animate={{ rotate: 360 }}
-          transition={{ duration: 80, repeat: Infinity, ease: 'linear' }}
-          className="absolute w-[800px] h-[800px] rounded-full"
-        >
-          <div className="absolute top-0 left-1/2 -translate-x-1/2 w-3 h-3 rounded-full bg-amber-400/40" />
-          <div className="absolute right-0 top-1/2 -translate-y-1/2 w-3 h-3 rounded-full bg-amber-400/40" />
-          <div className="absolute bottom-0 left-1/2 -translate-x-1/2 w-3 h-3 rounded-full bg-amber-400/40" />
-          <div className="absolute left-0 top-1/2 -translate-y-1/2 w-3 h-3 rounded-full bg-amber-400/40" />
-        </motion.div>
-
-        {/* Blinking dots in outer area */}
-        <motion.div 
-          className="absolute w-[1000px] h-[1000px] rounded-full"
-        >
-          <motion.div animate={{ opacity: [0.3, 1, 0.3] }} transition={{ duration: 2, repeat: Infinity }} className="absolute top-[5%] left-[10%] w-2 h-2 rounded-full bg-amber-300/60" />
-          <motion.div animate={{ opacity: [0.3, 1, 0.3] }} transition={{ duration: 2.5, repeat: Infinity, delay: 0.3 }} className="absolute top-[8%] right-[8%] w-2 h-2 rounded-full bg-amber-300/60" />
-          <motion.div animate={{ opacity: [0.3, 1, 0.3] }} transition={{ duration: 2.2, repeat: Infinity, delay: 0.6 }} className="absolute right-[5%] top-[25%] w-2 h-2 rounded-full bg-amber-300/60" />
-          <motion.div animate={{ opacity: [0.3, 1, 0.3] }} transition={{ duration: 2.4, repeat: Infinity, delay: 0.9 }} className="absolute right-[10%] bottom-[20%] w-2 h-2 rounded-full bg-amber-300/60" />
-          <motion.div animate={{ opacity: [0.3, 1, 0.3] }} transition={{ duration: 2.1, repeat: Infinity, delay: 0.2 }} className="absolute bottom-[8%] right-[12%] w-2 h-2 rounded-full bg-amber-300/60" />
-          <motion.div animate={{ opacity: [0.3, 1, 0.3] }} transition={{ duration: 2.3, repeat: Infinity, delay: 0.5 }} className="absolute bottom-[10%] left-[15%] w-2 h-2 rounded-full bg-amber-300/60" />
-          <motion.div animate={{ opacity: [0.3, 1, 0.3] }} transition={{ duration: 2.2, repeat: Infinity, delay: 0.8 }} className="absolute left-[8%] bottom-[25%] w-2 h-2 rounded-full bg-amber-300/60" />
-          <motion.div animate={{ opacity: [0.3, 1, 0.3] }} transition={{ duration: 2.4, repeat: Infinity, delay: 0.4 }} className="absolute left-[12%] top-[20%] w-2 h-2 rounded-full bg-amber-300/60" />
-        </motion.div>
-      </div>
-
-      <div className="relative z-20 flex flex-col items-center justify-center">
-        {/* Software Engineer Label */}
-        <motion.p 
-          initial={{ opacity: 0, y: -20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.8, delay: 0.1 }}
-          className="text-xs uppercase tracking-[0.3em] text-gray-400 font-semibold mb-8"
-        >
-          Software Engineer
-        </motion.p>
-
-        {/* Circular Profile Image */}
+    <section
+      ref={sectionRef}
+      id="top"
+      className="relative min-h-[100svh] flex flex-col justify-between pt-28 sm:pt-32 pb-12 px-4 sm:px-6 overflow-hidden"
+    >
+      <div className="max-w-6xl mx-auto w-full flex-1 flex flex-col justify-between gap-12">
+        {/* Top Editorial Metadata Strip */}
         <motion.div
-          initial={{ opacity: 0, scale: 0.8 }}
-          animate={{ opacity: 1, scale: 1 }}
-          transition={{ duration: 0.8, delay: 0.2 }}
-          className="mb-8"
-        >
-          <motion.div 
-            whileHover={{ scale: 1.08, y: -3 }}
-            className="w-40 h-40 rounded-full overflow-hidden border-4 border-amber-400/50 shadow-2xl shadow-amber-400/20 relative group hover-glow"
-          >
-            <img 
-              src="/profile image.jpg" 
-              alt="Nishant Sharma"
-              loading="eager"
-              width="160"
-              height="160"
-              className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500"
-              style={{ imageRendering: 'auto', backfaceVisibility: 'hidden' }}
-              decoding="async"
-            />
-            <div className="absolute inset-0 bg-gradient-to-t from-amber-400/10 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
-          </motion.div>
-        </motion.div>
-
-        {/* Main Heading with Typewriter */}
-        <motion.h1
-          initial={{ opacity: 0, y: 20 }}
+          initial={{ opacity: 0, y: -8 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 1, delay: 0.3 }}
-          className="text-xl md:text-2xl lg:text-3xl font-semibold text-center mb-8 h-16 flex items-center justify-center"
+          transition={{ duration: 0.65, ease: STUDIO_EASE }}
+          className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 pb-4 border-b border-[var(--surface-border)] font-mono text-[11px] uppercase tracking-[0.18em] text-ink-muted"
         >
-          <span className="text-white leading-tight">
-            <Typewriter
-              words={["Hey, My name is Nishant Sharma", "Guy-who-loves-coffee.tsx", "<ButLovesToCodeMore/>"]}
-              loop={true}
-              cursor
-              cursorStyle="|"
-              cursorColor="#fbbf24"
-              typeSpeed={70}
-              deleteSpeed={50}
-              delaySpeed={2000}
-            />
+          <span className="inline-flex items-center gap-2.5 text-ink">
+            <span className="relative flex h-2 w-2">
+              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-500 opacity-75" />
+              <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
+            </span>
+            Available for SDE Roles · 2027
           </span>
-        </motion.h1>
 
-        {/* Navigation Links - Below Name */}
-        <motion.div 
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.8, delay: 0.4 }}
-          className="flex flex-wrap justify-center gap-12 text-sm font-medium uppercase tracking-wider text-gray-400"
-        >
-          {['About', 'Experience', 'Skills', 'Projects'].map((item) => (
-            <motion.a
-              key={item}
-              href={`#${item.toLowerCase()}`}
-              whileHover={{ color: '#fbbf24', scale: 1.15, y: -3 }}
-              whileTap={{ scale: 0.9 }}
-              transition={{ type: 'spring', stiffness: 400 }}
-              className="transition-all duration-300 cursor-pointer hover:text-amber-400 relative text-hover-underline"
-            >
-              {item}
-            </motion.a>
-          ))}
+          <div className="flex items-center gap-4">
+            <span className="hidden sm:inline">Haryana, India</span>
+            {istTime && (
+              <>
+                <span className="hidden sm:inline text-ink-faint">/</span>
+                <span className="text-ink-secondary">{istTime} IST</span>
+              </>
+            )}
+          </div>
         </motion.div>
-      </div>
 
-      {/* Scroll to Next Section Arrow - Bottom Center */}
-      <motion.div 
-        animate={{ y: [0, 8, 0] }}
-        transition={{ repeat: Infinity, duration: 2.5 }}
-        className="absolute bottom-8 left-1/2 -translate-x-1/2 z-20"
-      >
-        <motion.button
-          onClick={() => {
-            document.getElementById('about')?.scrollIntoView({ behavior: 'smooth' });
-          }}
-          whileHover={{ scale: 1.15 }}
-          whileTap={{ scale: 0.95 }}
-          className="text-gray-400 hover:text-amber-400 transition-colors duration-300"
-          title="Scroll down"
-        >
-          <FaChevronDown size={28} />
-        </motion.button>
-      </motion.div>
+        {/* Main Asymmetric Editorial Grid */}
+        <div className="grid lg:grid-cols-12 gap-10 lg:gap-12 items-end my-auto">
+          {/* Left — Monumental Typography */}
+          <motion.div style={{ y: headlineY }} className="lg:col-span-8 space-y-7">
+            <p className="font-mono text-xs uppercase tracking-[0.22em] text-ink-muted">
+              {profile.name} — Software Development Engineer
+            </p>
+
+            <h1 className="font-display font-medium text-[clamp(2.85rem,7.2vw,6.2rem)] leading-[0.96] tracking-[-0.045em] text-ink">
+              <RevealLine delay={0.08}>Full-stack</RevealLine>
+              <RevealLine delay={0.18}>
+                systems built to{' '}
+                <span
+                  className="font-serif italic font-normal tracking-[-0.01em]"
+                  style={{ color: 'var(--brand-text)' }}
+                >
+                  scale
+                </span>
+              </RevealLine>
+              <RevealLine delay={0.28}>
+                &amp; feel{' '}
+                <span className="font-serif italic font-normal tracking-[-0.01em]">
+                  effortless.
+                </span>
+              </RevealLine>
+            </h1>
+
+            <motion.p
+              initial={{ opacity: 0, y: 16 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.7, delay: 0.42, ease: STUDIO_EASE }}
+              className="text-base sm:text-lg text-ink-muted leading-relaxed max-w-xl"
+            >
+              Final-year CS engineer crafting resilient APIs, real-time Socket.io platforms,
+              and clean React interfaces — from a 4,000+ user university exhibition hub to
+              Dockerized society infrastructure.
+            </motion.p>
+
+            {/* Editorial Action Row */}
+            <motion.div
+              initial={{ opacity: 0, y: 16 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.7, delay: 0.52, ease: STUDIO_EASE }}
+              className="flex flex-wrap items-center gap-4 pt-1"
+            >
+              <Magnetic>
+                <a
+                  href="#projects"
+                  className="btn-brand inline-flex items-center gap-2.5 px-7 py-3.5 rounded-full text-sm font-semibold"
+                >
+                  View Selected Work
+                  <ArrowDownRight className="w-4 h-4" />
+                </a>
+              </Magnetic>
+
+              <Magnetic strength={0.16}>
+                <a
+                  href={profile.resumeUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="group inline-flex items-center gap-1.5 px-2 py-2 text-sm font-medium text-ink border-b border-[var(--surface-border-strong)] hover:border-[var(--brand)] hover:text-[var(--brand-text)] transition-colors"
+                >
+                  Resume PDF
+                  <ArrowUpRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+                </a>
+              </Magnetic>
+
+              <button
+                type="button"
+                onClick={onOpenCommand}
+                className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-[var(--surface-border)] hover:border-[var(--brand-border)] font-mono text-[11px] text-ink-muted hover:text-ink transition-colors"
+              >
+                <Command className="w-3 h-3" />
+                K
+              </button>
+
+              <div className="flex items-center gap-1.5 sm:ml-auto">
+                {socials.map((s) => {
+                  const Icon = s.icon;
+                  return (
+                    <Magnetic key={s.label} strength={0.25}>
+                      <a
+                        href={s.href}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        aria-label={s.label}
+                        title={s.label}
+                        className="theme-chip w-9 h-9 rounded-full flex items-center justify-center hover:text-[var(--brand-text)]"
+                      >
+                        <Icon className="w-4 h-4" />
+                      </a>
+                    </Magnetic>
+                  );
+                })}
+              </div>
+            </motion.div>
+          </motion.div>
+
+          {/* Right — Magazine Editorial Portrait with Parallax */}
+          <motion.div
+            style={{ y: portraitY }}
+            initial={{ opacity: 0, clipPath: 'inset(14% 0% 0% 0% round 16px)' }}
+            animate={{ opacity: 1, clipPath: 'inset(0% 0% 0% 0% round 16px)' }}
+            transition={{ duration: 0.95, delay: 0.25, ease: STUDIO_EASE }}
+            className="lg:col-span-4 max-w-xs sm:max-w-sm lg:max-w-none w-full mx-auto lg:mx-0"
+          >
+            <div className="group relative overflow-hidden rounded-2xl border border-[var(--surface-border-strong)] bg-[var(--surface-subtle)]">
+              <div className="aspect-[4/5] relative overflow-hidden">
+                <LazyImage
+                  src={profile.avatarWebp}
+                  fallbackSrc={profile.avatarFallback}
+                  alt={profile.name}
+                  width={640}
+                  height={800}
+                  eager
+                  priority="high"
+                  wrapperClassName="w-full h-full"
+                  className="object-top grayscale-[35%] contrast-[1.04] group-hover:grayscale-0 group-hover:scale-[1.04] transition-all duration-700 ease-out"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-transparent opacity-85" />
+                <div className="absolute bottom-4 left-4 right-4 flex items-end justify-between text-white">
+                  <div>
+                    <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-white/70">
+                      B.Tech CSE · &apos;27
+                    </p>
+                    <p className="font-display text-sm font-medium">
+                      K.R. Mangalam Univ.
+                    </p>
+                  </div>
+                  <span className="font-mono text-[10px] text-amber-300">@Nishant28-sh</span>
+                </div>
+              </div>
+            </div>
+          </motion.div>
+        </div>
+
+        {/* Bottom Hairline Metrics Strip */}
+        <div className="pt-4">
+          <ScrollRule />
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-6 pt-6">
+            {metrics.map((m, idx) => (
+              <motion.div
+                key={m.label}
+                initial={{ opacity: 0, y: 14 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.65, delay: 0.6 + idx * 0.08, ease: STUDIO_EASE }}
+                className="space-y-1"
+              >
+                <p className="font-display text-2xl sm:text-3xl font-semibold tracking-tight text-ink">
+                  <AnimatedCounter value={m.value} suffix={m.suffix} />
+                </p>
+                <p className="text-xs font-mono text-ink-muted">{m.label}</p>
+              </motion.div>
+            ))}
+          </div>
+        </div>
+      </div>
     </section>
   );
 };

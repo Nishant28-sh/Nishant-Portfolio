@@ -1,133 +1,134 @@
-import { motion } from 'framer-motion';
-import { FaLinkedin, FaGithub, FaTwitter, FaEnvelope, FaArrowUp } from 'react-icons/fa';
+import { ArrowUp, Github, Linkedin, Mail, Moon, Sun, Twitter } from 'lucide-react';
+import { navLinks, profile } from '@/data/portfolio';
+import { useTheme } from './ThemeProvider';
 
 const Footer = () => {
+  const { theme, toggleTheme } = useTheme();
+
   const scrollToTop = () => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const socialLinks = [
-    { icon: FaLinkedin, href: 'https://linkedin.com/in/nishant-sharma-24b089285', label: 'LinkedIn' },
-    { icon: FaGithub, href: 'https://github.com/Nishant28-sh', label: 'GitHub' },
-    { icon: FaTwitter, href: 'https://x.com/er_Nishant_sh', label: 'Twitter' },
-    { icon: FaEnvelope, href: 'mailto:nishant.dev.tech@gmail.com', label: 'Email' },
-  ];
-
   const currentYear = new Date().getFullYear();
 
+  const socials = [
+    { icon: Linkedin, href: profile.socials.linkedin, label: 'LinkedIn' },
+    { icon: Github, href: profile.socials.github, label: 'GitHub' },
+    { icon: Twitter, href: profile.socials.twitter, label: 'X (Twitter)' },
+    { icon: Mail, href: `mailto:${profile.email}`, label: 'Email' },
+  ];
+
   return (
-    <footer className="relative py-20 px-6 border-t border-amber-400/10">
-      <div className="max-w-6xl mx-auto">
-        {/* Main Footer Content */}
-        <div className="grid md:grid-cols-3 gap-12 mb-12">
-          {/* Brand / About */}
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.6 }}
-            viewport={{ once: true }}
-            className="text-center md:text-left"
-          >
-            <h3 className="text-2xl font-bold text-white mb-2">Nishant Sharma</h3>
-            <p className="text-gray-400 text-sm">
-              Full Stack Developer | React Specialist | Problem Solver
-            </p>
-          </motion.div>
-
-          {/* Quick Links */}
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.6, delay: 0.1 }}
-            viewport={{ once: true }}
-            className="text-center"
-          >
-            <h4 className="text-sm font-semibold text-white uppercase tracking-widest mb-4">
-              Quick Links
-            </h4>
-            <div className="space-y-2">
-              {['About', 'Experience', 'Skills', 'Projects', 'Contact'].map((link) => (
-                <motion.a
-                  key={link}
-                  href={`#${link.toLowerCase()}`}
-                  whileHover={{ x: 5, color: '#fbbf24' }}
-                  className="block text-gray-400 hover:text-amber-400 transition-all text-sm text-hover-underline"
-                >
-                  {link}
-                </motion.a>
-              ))}
+    <footer
+      className="relative border-t border-[var(--surface-border)] backdrop-blur-sm transition-colors duration-300"
+      style={{ backgroundColor: 'var(--surface-header)' }}
+    >
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 py-14">
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-10 pb-10 border-b border-[var(--surface-border)]">
+          {/* Brand */}
+          <div className="md:col-span-5 space-y-3">
+            <div className="flex items-center gap-2.5">
+              <span
+                className="flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold font-display"
+                style={{ backgroundColor: 'var(--brand)', color: 'var(--brand-ink)' }}
+              >
+                N
+              </span>
+              <span className="font-display text-lg font-bold text-ink">
+                {profile.name}
+              </span>
             </div>
-          </motion.div>
-
-          {/* Social Links */}
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.6, delay: 0.2 }}
-            viewport={{ once: true }}
-            className="text-center md:text-right"
-          >
-            <h4 className="text-sm font-semibold text-white uppercase tracking-widest mb-4">
-              Connect
-            </h4>
-            <motion.div className="flex justify-center md:justify-end gap-4">
-              {socialLinks.map((social) => (
-                <motion.a
-                  key={social.label}
-                  href={social.href}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  whileHover={{ scale: 1.25, y: -5, rotate: 10 }}
-                  whileTap={{ scale: 0.85 }}
-                  className="w-10 h-10 rounded-full flex items-center justify-center bg-amber-400/10 text-gray-400 hover:bg-amber-400 hover:text-black transition-all hover-glow"
-                  aria-label={social.label}
-                  title={social.label}
-                >
-                  <social.icon size={18} />
-                </motion.a>
-              ))}
-            </motion.div>
-          </motion.div>
-        </div>
-
-        {/* Divider */}
-        <motion.div
-          initial={{ opacity: 0 }}
-          whileInView={{ opacity: 1 }}
-          transition={{ delay: 0.3 }}
-          viewport={{ once: true }}
-          className="h-px bg-gradient-to-r from-transparent via-primary/30 to-transparent my-8"
-        />
-
-        {/* Bottom Footer */}
-        <motion.div
-          initial={{ opacity: 0 }}
-          whileInView={{ opacity: 1 }}
-          transition={{ delay: 0.4 }}
-          viewport={{ once: true }}
-          className="flex flex-col md:flex-row items-center justify-between gap-4"
-        >
-          <div className="text-center md:text-left">
-            <p className="text-gray-400 text-sm">
-              © {currentYear} Nishant Sharma. All rights reserved.
+            <p className="text-sm text-ink-muted max-w-sm leading-relaxed">
+              Full Stack Software Engineer crafting scalable APIs, real-time systems,
+              secure auth architectures, and Dockerized cloud deployments.
             </p>
-            
           </div>
 
-          {/* Scroll to Top Button */}
-          <motion.button
-            onClick={scrollToTop}
-            whileHover={{ scale: 1.1, y: -3 }}
-            whileTap={{ scale: 0.9 }}
-            className="w-10 h-10 rounded-full bg-amber-400 text-black flex items-center justify-center hover:shadow-lg hover:shadow-amber-400/50 transition-all hover-glow"
-            whileHover={{ scale: 1.1, y: -3 }}
-            whileTap={{ scale: 0.9 }}
-            className="w-12 h-12 rounded-full bg-amber-400/10 border border-amber-400/30 flex items-center justify-center text-gray-400 hover:bg-amber-400 hover:text-black transition-all"
-            title="Scroll to top"
-          >
-            <FaArrowUp size={18} />
-          </motion.button>
-        </motion.div>
+          {/* Navigation */}
+          <div className="md:col-span-4">
+            <h3 className="font-mono text-[11px] uppercase tracking-[0.2em] text-ink-faint mb-4">
+              Sections
+            </h3>
+            <ul className="grid grid-cols-2 gap-y-2.5 gap-x-4 text-sm">
+              {navLinks.map((link) => (
+                <li key={link.id}>
+                  <a
+                    href={`#${link.id}`}
+                    className="text-ink-muted hover:text-[var(--brand-text)] transition-colors"
+                  >
+                    {link.label}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          {/* Socials */}
+          <div className="md:col-span-3 md:text-right">
+            <h3 className="font-mono text-[11px] uppercase tracking-[0.2em] text-ink-faint mb-4">
+              Connect
+            </h3>
+            <div className="flex md:justify-end gap-2.5">
+              {socials.map((s) => {
+                const Icon = s.icon;
+                return (
+                  <a
+                    key={s.label}
+                    href={s.href}
+                    target={s.href.startsWith('http') ? '_blank' : undefined}
+                    rel={s.href.startsWith('http') ? 'noopener noreferrer' : undefined}
+                    aria-label={s.label}
+                    title={s.label}
+                    className="theme-chip w-10 h-10 rounded-full flex items-center justify-center hover:text-[var(--brand-text)]"
+                  >
+                    <Icon className="w-4 h-4" />
+                  </a>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+
+        {/* Bottom Strip */}
+        <div className="pt-8 flex flex-col sm:flex-row items-center justify-between gap-4">
+          <div className="flex flex-wrap items-center justify-center sm:justify-start gap-x-3 gap-y-1 text-xs font-mono text-ink-faint">
+            <span>
+              © {currentYear} {profile.name}
+            </span>
+            <span>·</span>
+            <span>Crafted with React, TypeScript &amp; Vite</span>
+          </div>
+
+          <div className="flex items-center gap-2.5">
+            <button
+              type="button"
+              onClick={toggleTheme}
+              className="theme-chip inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-mono"
+            >
+              {theme === 'dark' ? (
+                <>
+                  <Sun className="w-3.5 h-3.5" style={{ color: 'var(--brand-text)' }} />
+                  Light
+                </>
+              ) : (
+                <>
+                  <Moon className="w-3.5 h-3.5" style={{ color: 'var(--brand-text)' }} />
+                  Dark
+                </>
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={scrollToTop}
+              aria-label="Scroll back to top"
+              className="theme-chip inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-mono"
+            >
+              Top
+              <ArrowUp className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </div>
       </div>
     </footer>
   );

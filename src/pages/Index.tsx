@@ -1,32 +1,61 @@
+import { Suspense, lazy, useCallback, useState } from 'react';
 import Header from '@/components/Header';
 import Hero from '@/components/Hero';
-import About from '@/components/About';
-import Experience from '@/components/Experience';
-import Skills from '@/components/Skills';
-import Projects from '@/components/Projects';
-import Achievements from '@/components/Achievements';
-import Contact from '@/components/Contact';
-import Footer from '@/components/Footer';
 import PageBackground from '@/components/PageBackground';
+import ScrollProgress from '@/components/ScrollProgress';
+import LazySection from '@/components/LazySection';
+
+const CommandPalette = lazy(() => import('@/components/CommandPalette'));
+
+const loadAbout = () => import('@/components/About');
+const loadExperience = () => import('@/components/Experience');
+const loadSkills = () => import('@/components/Skills');
+const loadProjects = () => import('@/components/Projects');
+const loadAchievements = () => import('@/components/Achievements');
+const loadContact = () => import('@/components/Contact');
+const loadFooter = () => import('@/components/Footer');
 
 const Index = () => {
+  const [commandOpen, setCommandOpen] = useState(false);
+
+  const openCommand = useCallback(() => setCommandOpen(true), []);
+  const closeCommand = useCallback(() => setCommandOpen(false), []);
+
   return (
-    <div className="relative min-h-screen bg-black">
+    <div className="relative min-h-screen bg-canvas text-ink transition-colors duration-300">
+      <ScrollProgress />
       <PageBackground />
+
       <div className="relative z-10">
-        <a className="skip-link" href="#main-content">Skip to main content</a>
-        <Header />
+        <a className="skip-link" href="#main-content">
+          Skip to main content
+        </a>
+
+        <Header onOpenCommand={openCommand} />
+
         <main id="main-content">
-          <Hero />
-          <About />
-          <Experience />
-          <Skills />
-          <Projects />
-          <Achievements />
-          <Contact />
+          <Hero onOpenCommand={openCommand} />
+
+          <LazySection id="about" loader={loadAbout} minHeightClass="min-h-[420px]" />
+          <LazySection id="experience" loader={loadExperience} minHeightClass="min-h-[380px]" />
+          <LazySection id="skills" loader={loadSkills} minHeightClass="min-h-[420px]" />
+          <LazySection id="projects" loader={loadProjects} minHeightClass="min-h-[520px]" />
+          <LazySection
+            id="achievements"
+            loader={loadAchievements}
+            minHeightClass="min-h-[360px]"
+          />
+          <LazySection id="contact" loader={loadContact} minHeightClass="min-h-[460px]" />
         </main>
-        <Footer />
+
+        <LazySection loader={loadFooter} minHeightClass="min-h-[200px]" rootMargin="360px 0px" />
       </div>
+
+      {commandOpen && (
+        <Suspense fallback={null}>
+          <CommandPalette open={commandOpen} onClose={closeCommand} />
+        </Suspense>
+      )}
     </div>
   );
 };

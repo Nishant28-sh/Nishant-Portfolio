@@ -1,29 +1,44 @@
-import { Toaster } from "@/components/ui/toaster";
-import { Toaster as Sonner } from "@/components/ui/sonner";
-import { TooltipProvider } from "@/components/ui/tooltip";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Routes, Route } from "react-router-dom";
-import Index from "./pages/Index";
-import NotFound from "./pages/NotFound";
-import CustomCursor from "./components/CustomCursor";
+import { Suspense, lazy } from 'react';
+import { Toaster as Sonner } from '@/components/ui/sonner';
+import { BrowserRouter, Route, Routes } from 'react-router-dom';
+import { ThemeProvider, useTheme } from '@/components/ThemeProvider';
 
-const queryClient = new QueryClient();
+const Index = lazy(() => import('./pages/Index'));
+const NotFound = lazy(() => import('./pages/NotFound'));
+
+const RouteFallback = () => (
+  <div className="min-h-screen flex items-center justify-center bg-canvas">
+    <div className="flex flex-col items-center gap-3">
+      <div className="w-8 h-8 rounded-full border-2 border-brand/25 border-t-brand animate-spin" />
+      <span className="font-mono text-xs uppercase tracking-[0.22em] text-ink-muted">
+        Loading
+      </span>
+    </div>
+  </div>
+);
+
+const AppShell = () => {
+  const { theme } = useTheme();
+  return (
+    <>
+      <Sonner position="bottom-right" theme={theme} richColors />
+      <BrowserRouter>
+        <Suspense fallback={<RouteFallback />}>
+          <Routes>
+            <Route path="/" element={<Index />} />
+            {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
+            <Route path="*" element={<NotFound />} />
+          </Routes>
+        </Suspense>
+      </BrowserRouter>
+    </>
+  );
+};
 
 const App = () => (
-  <QueryClientProvider client={queryClient}>
-    <TooltipProvider>
-      <CustomCursor />
-      <Toaster />
-      <Sonner />
-      <BrowserRouter>
-        <Routes>
-          <Route path="/" element={<Index />} />
-          {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
-          <Route path="*" element={<NotFound />} />
-        </Routes>
-      </BrowserRouter>
-    </TooltipProvider>
-  </QueryClientProvider>
+  <ThemeProvider>
+    <AppShell />
+  </ThemeProvider>
 );
 
 export default App;

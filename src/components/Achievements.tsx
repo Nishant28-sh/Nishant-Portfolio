@@ -1,94 +1,113 @@
 import { motion } from 'framer-motion';
-import { FaTrophy, FaMedal, FaCertificate, FaUsers } from 'react-icons/fa';
+import { Award, BadgeCheck, Medal, Sparkles, Trophy, Users } from 'lucide-react';
+import { achievements, certifications, type AchievementItem } from '@/data/portfolio';
+import { ScrollRule, STUDIO_EASE } from './MotionPrimitives';
 
-const achievements = [
-  { icon: FaTrophy, title: 'Winner - Geekathon 2024', desc: '200+ participants' },
-  { icon: FaMedal, title: 'Top Performer - Corizo', desc: '4-Week Challenge "Carnival of Champions"' },
-  { icon: FaUsers, title: 'Top 10 Finalist', desc: "Hack O'Clock 2025" },
-  { icon: FaUsers, title: 'Organized & Led', desc: 'AI Summit 2025 & Deep Data Hack 2025' },
-];
-
-const certifications = [
-  'Full Stack Web Development - IBM (NASSCOM FutureSkills)',
-  'Full Stack Development Internship Certificate - Corizo',
-  'Frontend Developer Program - Infosys Springboard',
-];
+const kindIcon: Record<AchievementItem['kind'], typeof Trophy> = {
+  trophy: Trophy,
+  medal: Medal,
+  finalist: Sparkles,
+  lead: Users,
+};
 
 const Achievements = () => {
   return (
-    <section className="py-24 px-6">
-      <motion.div 
-        initial={{ opacity: 0, y: 50 }}
-        whileInView={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.5 }}
-        viewport={{ once: true }}
-        className="max-w-6xl mx-auto"
-      >
-        <h2 className="text-2xl md:text-3xl font-bold text-center mb-4 uppercase tracking-wider text-muted-foreground">
-          Achievements & Certifications
-        </h2>
-        <h3 className="text-primary text-center text-lg mb-12">Recognition & Credentials</h3>
-
-        <div className="grid md:grid-cols-2 gap-12">
-          {/* Achievements */}
+    <section id="achievements" className="py-20 sm:py-28 px-4 sm:px-6 scroll-mt-24">
+      <div className="max-w-6xl mx-auto">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-10">
           <div>
-            <h4 className="text-lg font-semibold text-foreground mb-6 flex items-center gap-2">
-              <FaTrophy className="text-primary" /> Achievements
-            </h4>
-            <div className="space-y-4">
-              {achievements.map((item, index) => (
-                <motion.div
-                  key={index}
-                  initial={{ opacity: 0, x: -20 }}
-                  whileInView={{ opacity: 1, x: 0 }}
-                  transition={{ duration: 0.3, delay: index * 0.1 }}
-                  viewport={{ once: true }}
-                  className="flex items-start gap-4 p-4 bg-secondary rounded-lg border border-border hover:border-amber-400 transition-all duration-300 hover-lift hover-glow"
-                >
-                  <motion.div 
-                    whileHover={{ scale: 1.1, rotate: -5 }}
-                  >
-                  <div className="w-10 h-10 rounded-full bg-amber-400/20 flex items-center justify-center flex-shrink-0 transition-all duration-300 group-hover:bg-amber-400/40">
-                    <item.icon className="text-amber-400" />
-                  </div>
-                  </motion.div>
-                  <div>
-                    <h5 className="font-medium text-foreground">{item.title}</h5>
-                    <p className="text-muted-foreground text-sm">{item.desc}</p>
-                  </div>
-                </motion.div>
-              ))}
-            </div>
-          </div>
-
-          {/* Certifications */}
-          <div>
-            <h4 className="text-lg font-semibold text-foreground mb-6 flex items-center gap-2">
-              <FaCertificate className="text-primary" /> Certifications
-            </h4>
-            <div className="space-y-4">
-              {certifications.map((cert, index) => (
-                <motion.div
-                  key={index}
-                  initial={{ opacity: 0, x: 20 }}
-                  whileInView={{ opacity: 1, x: 0 }}
-                  transition={{ duration: 0.3, delay: index * 0.1 }}
-                  viewport={{ once: true }}
-                  className="flex items-center gap-4 p-4 bg-secondary rounded-lg border border-border hover:border-amber-400 transition-all duration-300 hover-lift hover-glow group"
-                >
-                  <motion.div 
-                    className="w-10 h-10 rounded-full bg-amber-400/20 flex items-center justify-center flex-shrink-0 transition-all duration-300 group-hover:bg-amber-400/40"
-                    whileHover={{ scale: 1.15, rotate: 5 }}
-                  >
-                    <FaCertificate className="text-amber-400" />
-                  </motion.div>
-                  <p className="text-muted-foreground text-sm">{cert}</p>
-                </motion.div>
-              ))}
-            </div>
+            <p className="font-mono text-xs uppercase tracking-[0.22em] text-ink-muted mb-3">
+              (05) — Recognition
+            </p>
+            <h2 className="font-display text-3xl sm:text-5xl font-medium tracking-[-0.03em] text-ink">
+              Wins, leadership &amp;{' '}
+              <span
+                className="font-serif italic font-normal"
+                style={{ color: 'var(--brand-text)' }}
+              >
+                credentials.
+              </span>
+            </h2>
           </div>
         </div>
-      </motion.div>
+
+        <ScrollRule className="mb-10" />
+
+        <div className="grid lg:grid-cols-12 gap-12">
+          {/* Open Typographic Achievement Rows */}
+          <div className="lg:col-span-7 divide-y divide-[var(--surface-border)] border-b border-[var(--surface-border)]">
+            {achievements.map((item, idx) => {
+              const Icon = kindIcon[item.kind];
+              return (
+                <motion.div
+                  key={item.title}
+                  initial={{ opacity: 0, y: 18 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={{ once: true, margin: '-50px' }}
+                  transition={{ duration: 0.6, delay: idx * 0.07, ease: STUDIO_EASE }}
+                  className="group flex items-start justify-between gap-6 py-6 first:pt-0"
+                >
+                  <div className="flex items-start gap-4">
+                    <span
+                      className="mt-1 flex-shrink-0 transition-transform duration-300 group-hover:scale-110"
+                      style={{ color: 'var(--brand-text)' }}
+                    >
+                      <Icon className="w-5 h-5" />
+                    </span>
+                    <div className="space-y-1">
+                      <h3 className="font-display text-lg font-medium text-ink group-hover:text-[var(--brand-text)] transition-colors">
+                        {item.title}
+                      </h3>
+                      <p className="text-sm text-ink-muted leading-relaxed">
+                        {item.desc}
+                      </p>
+                    </div>
+                  </div>
+                  <span className="font-mono text-xs text-ink-faint flex-shrink-0 mt-1">
+                    {item.year}
+                  </span>
+                </motion.div>
+              );
+            })}
+          </div>
+
+          {/* Certifications Editorial List */}
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, margin: '-50px' }}
+            transition={{ duration: 0.65, delay: 0.12, ease: STUDIO_EASE }}
+            className="lg:col-span-5 space-y-6"
+          >
+            <div className="flex items-center gap-2.5">
+              <Award className="w-4 h-4" style={{ color: 'var(--brand-text)' }} />
+              <h3 className="font-mono text-xs uppercase tracking-[0.2em] text-ink-muted">
+                Certifications
+              </h3>
+            </div>
+
+            <div className="divide-y divide-[var(--surface-border)] border-t border-b border-[var(--surface-border)]">
+              {certifications.map((cert) => (
+                <div
+                  key={cert.title}
+                  className="flex items-start gap-3.5 py-5"
+                >
+                  <BadgeCheck
+                    className="w-4 h-4 mt-1 flex-shrink-0"
+                    style={{ color: 'var(--brand-text)' }}
+                  />
+                  <div>
+                    <p className="text-sm font-medium text-ink">{cert.title}</p>
+                    <p className="text-xs font-mono text-ink-faint mt-1">
+                      {cert.issuer}
+                    </p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </motion.div>
+        </div>
+      </div>
     </section>
   );
 };
