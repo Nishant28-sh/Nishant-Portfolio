@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   ArrowUpRight,
@@ -35,6 +36,7 @@ interface CommandItem {
 
 const CommandPalette = ({ open, onClose }: CommandPaletteProps) => {
   const { theme, toggleTheme } = useTheme();
+  const navigate = useNavigate();
   const [query, setQuery] = useState('');
   const [activeIndex, setActiveIndex] = useState(0);
 
@@ -82,7 +84,18 @@ const CommandPalette = ({ open, onClose }: CommandPaletteProps) => {
       },
       {
         id: 'open-resume',
-        label: 'Open Resume PDF',
+        label: 'Open Resume Page',
+        group: 'Quick Actions',
+        hint: '/resume',
+        icon: FileText,
+        action: () => {
+          navigate('/resume');
+          onClose();
+        },
+      },
+      {
+        id: 'open-resume-pdf',
+        label: 'Download Resume PDF',
         group: 'Quick Actions',
         hint: 'PDF',
         icon: FileText,
@@ -159,7 +172,7 @@ const CommandPalette = ({ open, onClose }: CommandPaletteProps) => {
         },
       },
     ];
-  }, [onClose, theme, toggleTheme]);
+  }, [navigate, onClose, theme, toggleTheme]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();

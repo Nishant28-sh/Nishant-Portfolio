@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ArrowUpRight, Command, Menu, Moon, Sun, X } from 'lucide-react';
 import { navLinks, profile } from '@/data/portfolio';
@@ -177,15 +178,13 @@ const Header = ({ onOpenCommand }: HeaderProps) => {
             <span className="hidden sm:inline">K</span>
           </button>
 
-          <a
-            href={profile.resumeUrl}
-            target="_blank"
-            rel="noopener noreferrer"
+          <Link
+            to="/resume"
             className="btn-brand hidden sm:inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-semibold"
           >
             Resume
             <ArrowUpRight className="w-3.5 h-3.5" />
-          </a>
+          </Link>
 
           <button
             type="button"
@@ -225,15 +224,14 @@ const Header = ({ onOpenCommand }: HeaderProps) => {
               ))}
             </div>
             <div className="mt-3 pt-3 border-t border-[var(--surface-border)] flex items-center justify-between gap-2">
-              <a
-                href={profile.resumeUrl}
-                target="_blank"
-                rel="noopener noreferrer"
+              <Link
+                to="/resume"
+                onClick={() => setMobileOpen(false)}
                 className="btn-brand flex-1 inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-semibold"
               >
                 View Resume
                 <ArrowUpRight className="w-3.5 h-3.5" />
-              </a>
+              </Link>
               <button
                 type="button"
                 onClick={() => {

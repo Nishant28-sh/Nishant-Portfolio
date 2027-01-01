@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { motion, useScroll, useTransform } from 'framer-motion';
 import { ArrowDownRight, ArrowUpRight, Command, Github, Linkedin, Twitter } from 'lucide-react';
 import { profile } from '@/data/portfolio';
@@ -153,15 +154,13 @@ const Hero = ({ onOpenCommand }: HeroProps) => {
               </Magnetic>
 
               <Magnetic strength={0.16}>
-                <a
-                  href={profile.resumeUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
+                <Link
+                  to="/resume"
                   className="group inline-flex items-center gap-1.5 px-2 py-2 text-sm font-medium text-ink border-b border-[var(--surface-border-strong)] hover:border-[var(--brand)] hover:text-[var(--brand-text)] transition-colors"
                 >
-                  Resume PDF
+                  Resume
                   <ArrowUpRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
-                </a>
+                </Link>
               </Magnetic>
 
               <button

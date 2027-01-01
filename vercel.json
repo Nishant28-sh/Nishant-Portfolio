@@ -22,5 +22,11 @@
       "destination": "https://www.nishantsharmaa.in/:path*",
       "permanent": true
     }
+  ],
+  "rewrites": [
+    {
+      "source": "/((?!.*\\..*).*)",
+      "destination": "/index.html"
+    }
   ]
 }
