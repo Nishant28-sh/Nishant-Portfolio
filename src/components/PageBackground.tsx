@@ -1,19 +1,15 @@
-import { useEffect, useRef } from 'react';
+import { useEffect } from 'react';
 import { motion, useScroll, useTransform } from 'framer-motion';
 
 /**
- * Full-viewport ambient background featuring:
- * - Bespoke editorial architectural WebP artwork with subtle scroll parallax + Ken Burns drift
- * - Theme-aware blending (crisp in both Obsidian Dark & Gallery Linen Light)
- * - Slow GPU-composited aurora light orbs
- * - Subtle gliding light beams along the hairline architectural grid
- * - Passive cursor spotlight + delicate analog film grain
+ * Full-viewport ambient background engineered for 60 FPS on both mobile & desktop:
+ * - Bespoke editorial architectural WebP artwork with scroll parallax
+ * - Zero heavy full-screen CSS blur filters or SVG turbulence on mobile
+ * - Theme-aware blending for Gallery Linen Light & Obsidian Paper Dark
  */
 const PageBackground = () => {
-  const containerRef = useRef<HTMLDivElement>(null);
   const { scrollYProgress } = useScroll();
-  const bgY = useTransform(scrollYProgress, [0, 1], ['0%', '14%']);
-  const bgScale = useTransform(scrollYProgress, [0, 0.5, 1], [1.02, 1.08, 1.04]);
+  const bgY = useTransform(scrollYProgress, [0, 1], ['0%', '12%']);
 
   useEffect(() => {
     if (
@@ -43,26 +39,25 @@ const PageBackground = () => {
 
   return (
     <div
-      ref={containerRef}
       className="fixed inset-0 z-0 pointer-events-none overflow-hidden transition-colors duration-500"
       style={{ backgroundColor: 'var(--surface-canvas)' }}
       aria-hidden="true"
     >
-      {/* Bespoke Architectural Background Artwork (Parallax + Slow Ken Burns) */}
+      {/* Bespoke Architectural Background Artwork (Parallax; Ken Burns on desktop only) */}
       <motion.div
-        style={{ y: bgY, scale: bgScale }}
-        className="absolute -inset-[10%] will-change-transform"
+        style={{ y: bgY }}
+        className="absolute -inset-[8%] will-change-transform"
       >
         <img
           src="/bg-hero-editorial.webp"
           alt=""
           loading="eager"
           decoding="async"
-          className="h-full w-full object-cover animate-ken-burns opacity-[0.14] dark:opacity-[0.38] invert dark:invert-0 mix-blend-multiply dark:mix-blend-screen transition-opacity duration-500"
+          className="h-full w-full object-cover md:animate-ken-burns opacity-[0.14] dark:opacity-[0.38] invert dark:invert-0 md:mix-blend-multiply md:dark:mix-blend-screen transition-opacity duration-500"
         />
       </motion.div>
 
-      {/* Soft readable wash over artwork */}
+      {/* Readable vertical wash */}
       <div
         className="absolute inset-0 transition-colors duration-500"
         style={{
@@ -75,10 +70,10 @@ const PageBackground = () => {
       {/* Architectural Hairline Grid */}
       <div className="absolute inset-0 bg-grid-pattern mask-radial-fade opacity-95" />
 
-      {/* Gliding Light Beams along the Grid */}
-      <div className="absolute top-[22%] left-0 h-px w-[32vw] animate-beam-x bg-gradient-to-r from-transparent via-amber-500/45 to-transparent" />
+      {/* Gliding Light Beams (GPU transform only) */}
+      <div className="hidden sm:block absolute top-[22%] left-0 h-px w-[32vw] animate-beam-x bg-gradient-to-r from-transparent via-amber-500/45 to-transparent" />
       <div
-        className="absolute top-[68%] left-0 h-px w-[26vw] animate-beam-x bg-gradient-to-r from-transparent via-amber-400/35 to-transparent"
+        className="hidden md:block absolute top-[68%] left-0 h-px w-[26vw] animate-beam-x bg-gradient-to-r from-transparent via-amber-400/35 to-transparent"
         style={{ animationDelay: '-7s', animationDuration: '19s' }}
       />
       <div
@@ -90,33 +85,33 @@ const PageBackground = () => {
         style={{ animationDelay: '-11s', animationDuration: '23s' }}
       />
 
-      {/* Slowly Drifting Ambient Orbs (GPU transform-only) */}
+      {/* Naturally soft radial ambient orbs (NO expensive blur-2xl filter!) */}
       <div
-        className="animate-aurora-1 absolute -top-[24vh] left-[8%] w-[68vw] max-w-[980px] h-[56vh] rounded-full blur-2xl"
+        className="md:animate-aurora-1 absolute -top-[24vh] left-[8%] w-[68vw] max-w-[980px] h-[56vh] rounded-full"
         style={{
           background:
-            'radial-gradient(ellipse at center, var(--glow-primary) 0%, transparent 68%)',
+            'radial-gradient(ellipse at center, var(--glow-primary) 0%, transparent 66%)',
         }}
       />
 
       <div
-        className="animate-aurora-2 absolute top-[34vh] -right-[16vw] w-[58vw] max-w-[880px] h-[56vh] rounded-full blur-2xl"
+        className="md:animate-aurora-2 absolute top-[34vh] -right-[16vw] w-[58vw] max-w-[880px] h-[56vh] rounded-full"
         style={{
           background:
-            'radial-gradient(circle, var(--glow-primary) 0%, transparent 70%)',
+            'radial-gradient(circle, var(--glow-primary) 0%, transparent 68%)',
         }}
       />
 
       <div
-        className="animate-aurora-1 absolute -bottom-[22vh] -left-[8vw] w-[56vw] h-[52vh] rounded-full blur-2xl"
+        className="hidden md:block animate-aurora-1 absolute -bottom-[22vh] -left-[8vw] w-[56vw] h-[52vh] rounded-full"
         style={{
           animationDelay: '-9s',
           background:
-            'radial-gradient(circle, var(--glow-secondary) 0%, transparent 72%)',
+            'radial-gradient(circle, var(--glow-secondary) 0%, transparent 70%)',
         }}
       />
 
-      {/* Passive Cursor Spotlight */}
+      {/* Passive Cursor Spotlight (desktop fine pointers only) */}
       <div
         className="hidden md:block absolute inset-0"
         style={{
@@ -125,17 +120,17 @@ const PageBackground = () => {
         }}
       />
 
-      {/* Whisper-subtle analog film grain */}
+      {/* Analog film grain (desktop only — SVG turbulence tanks mobile scroll FPS) */}
       <svg
         aria-hidden="true"
-        className="pointer-events-none fixed inset-0 h-full w-full opacity-[0.032] dark:opacity-[0.04]"
+        className="hidden md:block pointer-events-none fixed inset-0 h-full w-full opacity-[0.032] dark:opacity-[0.04]"
         xmlns="http://www.w3.org/2000/svg"
       >
         <filter id="studio-grain">
           <feTurbulence
             type="fractalNoise"
             baseFrequency="0.82"
-            numOctaves="3"
+            numOctaves="2"
             stitchTiles="stitch"
           />
           <feColorMatrix type="saturate" values="0" />

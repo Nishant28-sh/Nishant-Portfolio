@@ -4,6 +4,7 @@ import Hero from '@/components/Hero';
 import PageBackground from '@/components/PageBackground';
 import ScrollProgress from '@/components/ScrollProgress';
 import LazySection from '@/components/LazySection';
+import PaperBurnIntro from '@/components/PaperBurnIntro';
 
 const CommandPalette = lazy(() => import('@/components/CommandPalette'));
 
@@ -24,6 +25,7 @@ const Index = () => {
 
   return (
     <div className="relative min-h-screen bg-canvas text-ink transition-colors duration-300">
+      <PaperBurnIntro />
       <ScrollProgress />
       <PageBackground />
 

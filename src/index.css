@@ -206,9 +206,14 @@
     border: 1px solid var(--surface-border);
     background-color: var(--surface-card);
     box-shadow: var(--card-shadow);
-    backdrop-filter: blur(14px);
-    -webkit-backdrop-filter: blur(14px);
     transition: border-color 0.28s ease, background-color 0.28s ease, box-shadow 0.28s ease, transform 0.28s ease;
+  }
+
+  @media (min-width: 768px) {
+    .bento-card {
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+    }
   }
 
   .bento-card-hover:hover {

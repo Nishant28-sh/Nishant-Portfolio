@@ -51,10 +51,14 @@ const AtmosphericBanner = () => {
         className="absolute inset-0 bg-gradient-to-r from-[#0a0a0a]/90 via-[#0a0a0a]/55 to-[#0a0a0a]/90"
       />
 
-      {/* Ambient Floating Highlight */}
+      {/* Ambient Floating Highlight (naturally soft gradient, zero blur filter) */}
       <div
         aria-hidden="true"
-        className="animate-aurora-2 absolute top-1/2 left-1/3 -translate-y-1/2 w-96 h-40 rounded-full blur-3xl bg-amber-500/15 pointer-events-none"
+        className="hidden md:block animate-aurora-2 absolute top-1/2 left-1/3 -translate-y-1/2 w-[520px] h-56 rounded-full pointer-events-none"
+        style={{
+          background:
+            'radial-gradient(ellipse at center, rgba(245, 158, 11, 0.16) 0%, transparent 70%)',
+        }}
       />
 
       {/* Content */}
