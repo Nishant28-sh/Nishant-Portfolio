@@ -85,8 +85,13 @@ const OfficeDetailDrawer = ({
             className="w-full sm:max-w-xl max-h-[86vh] sm:max-h-[92vh] flex flex-col overflow-hidden rounded-t-3xl sm:rounded-2xl border border-[var(--surface-border-strong)] shadow-2xl"
             style={{ backgroundColor: 'var(--surface-card-solid)' }}
           >
+            {/* Mobile sheet handle */}
+            <div className="sm:hidden flex justify-center pt-2.5 pb-0.5" aria-hidden="true">
+              <div className="w-10 h-1 rounded-full bg-[var(--surface-border-strong)]" />
+            </div>
+
             {/* Header */}
-            <div className="flex items-center justify-between gap-3 px-5 py-4 border-b border-[var(--surface-border)]">
+            <div className="flex items-center justify-between gap-3 px-5 py-3.5 sm:py-4 border-b border-[var(--surface-border)]">
               <div className="flex items-center gap-3 min-w-0">
                 <img
                   src={profile.avatarWebp}

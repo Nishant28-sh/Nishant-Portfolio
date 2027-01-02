@@ -203,6 +203,18 @@ const VIEW_PRESETS: Record<
 
 const OVERVIEW_CAM = VIEW_PRESETS.city;
 
+const getAdaptiveFov = (aspect: number) =>
+  aspect < 0.72 ? 62 : aspect < 0.95 ? 52 : aspect < 1.15 ? 46 : 40;
+
+const SHORT_ROOM_LABELS: Record<RoomId, string> = {
+  reception: 'Lobby',
+  about: 'About',
+  projects: 'Work',
+  skills: 'Skills',
+  experience: 'Exp',
+  contact: 'Cabin',
+};
+
 const ROOM_ICONS = {
   reception: Building2,
   about: User,
@@ -1256,27 +1268,36 @@ const Office3D = () => {
 
     const width = container.clientWidth || window.innerWidth;
     const height = container.clientHeight || window.innerHeight;
-    const camera = new THREE.PerspectiveCamera(40, width / height, 0.1, 200);
+    const aspect = width / height;
+    const isMobileInit = width < 768;
+    const camera = new THREE.PerspectiveCamera(getAdaptiveFov(aspect), aspect, 0.1, 200);
+    const startLook: [number, number, number] = isMobileInit
+      ? [0, 0.2, -3.0]
+      : OVERVIEW_CAM.look;
     camera.position.set(...OVERVIEW_CAM.pos);
 
     const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     renderer.setSize(width, height);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobileInit ? 1.35 : 1.75));
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.04;
     container.appendChild(renderer.domElement);
 
-    // Smooth interactive OrbitControls (drag to orbit, scroll to zoom!)
+    // Smooth interactive OrbitControls (drag to orbit, pinch/scroll to zoom!)
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
-    controls.dampingFactor = 0.06;
+    controls.dampingFactor = 0.07;
     controls.maxPolarAngle = Math.PI / 2.22;
     controls.minPolarAngle = 0.3;
     controls.minDistance = 7.5;
-    controls.maxDistance = 78;
-    controls.target.set(...OVERVIEW_CAM.look);
+    controls.maxDistance = 82;
+    controls.touches = {
+      ONE: THREE.TOUCH.ROTATE,
+      TWO: THREE.TOUCH.DOLLY_PAN,
+    };
+    controls.target.set(...startLook);
     controls.addEventListener('start', () => {
       camGoalRef.current.active = false;
     });
@@ -1287,8 +1308,9 @@ const Office3D = () => {
     const dir = new THREE.DirectionalLight(0xfff6e8, dark ? 0.55 : 1.32);
     dir.position.set(28, 42, 34);
     dir.castShadow = true;
-    dir.shadow.mapSize.width = 1536;
-    dir.shadow.mapSize.height = 1536;
+    const shadowSize = isMobileInit ? 1024 : 1536;
+    dir.shadow.mapSize.width = shadowSize;
+    dir.shadow.mapSize.height = shadowSize;
     dir.shadow.camera.near = 4;
     dir.shadow.camera.far = 135;
     dir.shadow.camera.left = -46;
@@ -2217,7 +2239,9 @@ const Office3D = () => {
     const onResize = () => {
       const w = container.clientWidth || window.innerWidth;
       const h = container.clientHeight || window.innerHeight;
-      camera.aspect = w / h;
+      const a = w / h;
+      camera.aspect = a;
+      camera.fov = getAdaptiveFov(a);
       camera.updateProjectionMatrix();
       renderer.setSize(w, h);
     };
@@ -2702,9 +2726,11 @@ const Office3D = () => {
     const spec = VIEW_PRESETS[preset];
     setViewPreset(preset);
     setDrawerPanel(null);
+    // Center cleanly on portrait phones (no desktop left sidebar offset)
+    const isMob = window.innerWidth < 768;
     camGoalRef.current = {
       pos: new THREE.Vector3(...spec.pos),
-      look: new THREE.Vector3(...spec.look),
+      look: new THREE.Vector3(isMob ? 0 : spec.look[0], spec.look[1], spec.look[2]),
       active: true,
     };
   };
@@ -2715,9 +2741,10 @@ const Office3D = () => {
     setIsWalking(false);
     setShowReceptionMenu(false);
     playerPosRef.current.set(0, 0, 12.2);
+    const isMob = window.innerWidth < 768;
     camGoalRef.current = {
       pos: new THREE.Vector3(...OVERVIEW_CAM.pos),
-      look: new THREE.Vector3(...OVERVIEW_CAM.look),
+      look: new THREE.Vector3(isMob ? 0 : OVERVIEW_CAM.look[0], OVERVIEW_CAM.look[1], OVERVIEW_CAM.look[2]),
       active: true,
     };
     setViewPreset('city');
@@ -2758,7 +2785,10 @@ const Office3D = () => {
   return (
     <div className="relative w-full h-[100svh] overflow-hidden bg-canvas select-none">
       {/* Interactive 3D Architectural Diorama Canvas */}
-      <div ref={mountRef} className="absolute inset-0 w-full h-full cursor-grab active:cursor-grabbing" />
+      <div
+        ref={mountRef}
+        className="absolute inset-0 w-full h-full cursor-grab active:cursor-grabbing touch-none"
+      />
 
       {!loaded && (
         <div className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-canvas gap-3">
@@ -2769,14 +2799,23 @@ const Office3D = () => {
         </div>
       )}
 
-      {/* ===== LEFT ARCHITECTURAL SIDEBAR (EXACT REFERENCE STYLE!) ===== */}
-      <aside className="fixed top-4 left-4 z-30 w-[236px] sm:w-[260px] flex flex-col gap-3 pointer-events-none">
+      {/* ===== COMPACT MOBILE BRAND CHIP (< sm) ===== */}
+      <div className="sm:hidden fixed top-3 left-3 z-30 pointer-events-auto rounded-full border border-[var(--surface-border-strong)] bg-[var(--surface-card-solid)]/92 backdrop-blur-lg px-3.5 py-1.5 shadow-lg flex items-center gap-2">
+        <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse flex-shrink-0" />
+        <span className="font-display text-xs font-semibold text-ink tracking-tight whitespace-nowrap">
+          Nishant Office
+        </span>
+        <span className="font-mono text-[9px] text-ink-faint">3D</span>
+      </div>
+
+      {/* ===== DESKTOP LEFT ARCHITECTURAL SIDEBAR (sm+) ===== */}
+      <aside className="hidden sm:flex fixed top-4 left-4 z-30 w-[252px] flex-col gap-3 pointer-events-none">
         {/* Title Card */}
         <div className="pointer-events-auto rounded-2xl border border-[var(--surface-border-strong)] bg-[var(--surface-card-solid)]/92 backdrop-blur-xl p-5 shadow-xl">
           <p className="font-mono text-[10px] uppercase tracking-[0.24em] text-ink-faint mb-2">
             The Office
           </p>
-          <h1 className="font-display text-2xl sm:text-[1.7rem] font-medium leading-[1.08] tracking-[-0.03em] text-ink">
+          <h1 className="font-display text-[1.7rem] font-medium leading-[1.08] tracking-[-0.03em] text-ink">
             Explore
             <br />
             <span className="font-serif italic font-normal" style={{ color: 'var(--brand-text)' }}>
@@ -2801,7 +2840,7 @@ const Office3D = () => {
         {/* Clean Room Navigation List */}
         <nav
           aria-label="Office rooms"
-          className="hidden sm:flex pointer-events-auto flex-col rounded-2xl border border-[var(--surface-border-strong)] bg-[var(--surface-card-solid)]/92 backdrop-blur-xl p-2 shadow-xl"
+          className="pointer-events-auto flex flex-col rounded-2xl border border-[var(--surface-border-strong)] bg-[var(--surface-card-solid)]/92 backdrop-blur-xl p-2 shadow-xl"
         >
           {ROOMS.map((r) => {
             const active = selectedRoom === r.id;
@@ -2837,34 +2876,36 @@ const Office3D = () => {
       </aside>
 
       {/* ===== TOP RIGHT UTILITY CONTROLS ===== */}
-      <div className="fixed top-4 right-14 sm:right-20 z-30 flex items-center gap-2">
+      <div className="fixed top-3 right-12 sm:top-4 sm:right-20 z-30 flex items-center gap-1.5 sm:gap-2">
         <button
           type="button"
           onClick={() => setSoundOn((s) => !s)}
           aria-label={soundOn ? 'Mute sound' : 'Unmute sound'}
-          className="theme-pill w-9 h-9 rounded-full flex items-center justify-center text-ink-secondary hover:text-ink shadow-md"
+          className="theme-pill w-8 h-8 sm:w-9 sm:h-9 rounded-full flex items-center justify-center text-ink-secondary hover:text-ink shadow-md"
         >
-          {soundOn ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
+          {soundOn ? <Volume2 className="w-3.5 h-3.5 sm:w-4 sm:h-4" /> : <VolumeX className="w-3.5 h-3.5 sm:w-4 sm:h-4" />}
         </button>
         <button
           type="button"
           onClick={resetOverview}
           aria-label="Reset camera & walk"
           title="Reset Overview"
-          className="theme-pill w-9 h-9 rounded-full flex items-center justify-center text-ink-secondary hover:text-ink shadow-md"
+          className="theme-pill w-8 h-8 sm:w-9 sm:h-9 rounded-full flex items-center justify-center text-ink-secondary hover:text-ink shadow-md"
         >
-          <RotateCcw className="w-4 h-4" />
+          <RotateCcw className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
         </button>
         <Link
           to="/resume"
-          className="hidden md:inline-flex theme-pill items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-medium text-ink shadow-md"
+          aria-label="Open Resume"
+          className="theme-pill w-8 h-8 md:w-auto md:h-auto inline-flex items-center justify-center gap-1.5 md:px-3.5 md:py-2 rounded-full text-xs font-medium text-ink shadow-md"
         >
           <FileText className="w-3.5 h-3.5" style={{ color: 'var(--brand-text)' }} />
-          Resume
+          <span className="hidden md:inline">Resume</span>
         </Link>
         <Link
           to="/classic"
-          className="theme-pill inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-medium text-ink hover:text-[var(--brand-text)] shadow-md"
+          aria-label="Classic Portfolio"
+          className="theme-pill w-8 h-8 sm:w-auto sm:h-auto inline-flex items-center justify-center gap-1.5 sm:px-3.5 sm:py-2 rounded-full text-xs font-medium text-ink hover:text-[var(--brand-text)] shadow-md"
         >
           <LayoutTemplate className="w-3.5 h-3.5" />
           <span className="hidden sm:inline">Classic</span>
@@ -2952,32 +2993,32 @@ const Office3D = () => {
         )}
       </AnimatePresence>
 
-      {/* ===== RECEPTIONIST "How can I help you?" SPEECH CARD (EXACT VIDEO FLOW!) ===== */}
+      {/* ===== RECEPTIONIST "How can I help you?" SPEECH CARD (BOTTOM SHEET ON MOBILE!) ===== */}
       <AnimatePresence>
         {showReceptionMenu && !drawerPanel && (
           <motion.div
-            initial={{ opacity: 0, y: 12, scale: 0.95 }}
+            initial={{ opacity: 0, y: 18, scale: 0.96 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 10, scale: 0.95 }}
+            exit={{ opacity: 0, y: 14, scale: 0.96 }}
             transition={{ duration: 0.22 }}
-            className="fixed top-16 left-1/2 -translate-x-1/2 md:left-auto md:translate-x-0 md:right-8 z-30 w-[92%] max-w-[390px] rounded-2xl border border-[var(--surface-border-strong)] bg-white/97 dark:bg-[var(--surface-card-solid)]/97 backdrop-blur-xl p-5 shadow-2xl"
+            className="fixed bottom-[6.75rem] left-3 right-3 md:bottom-auto md:left-auto md:top-16 md:right-8 z-30 md:w-[390px] rounded-2xl border border-[var(--surface-border-strong)] bg-white/97 dark:bg-[var(--surface-card-solid)]/97 backdrop-blur-xl p-4 sm:p-5 shadow-2xl"
           >
             <p className="font-mono text-[10px] uppercase tracking-[0.24em] text-ink-faint">
               Receptionist
             </p>
-            <h2 className="font-serif text-[1.65rem] font-medium text-ink leading-tight mt-1">
+            <h2 className="font-serif text-xl sm:text-[1.65rem] font-medium text-ink leading-tight mt-0.5 sm:mt-1">
               How can I help you?
             </h2>
-            <p className="text-xs text-ink-muted mt-1">
+            <p className="text-[11px] sm:text-xs text-ink-muted mt-0.5 sm:mt-1">
               Welcome! Make yourself at home.
             </p>
-            <div className="grid grid-cols-2 gap-2 mt-4">
+            <div className="grid grid-cols-2 gap-1.5 sm:gap-2 mt-3 sm:mt-4">
               {ROOMS.filter((r) => r.id !== 'reception' && r.id !== 'contact').map((r) => (
                 <button
                   key={r.id}
                   type="button"
                   onClick={() => visitRoom(r.id)}
-                  className="rounded-xl border border-[var(--surface-border-strong)] px-3.5 py-2.5 text-left text-xs font-medium text-ink hover:bg-[#1e4235] hover:text-white hover:border-[#1e4235] transition-colors"
+                  className="rounded-xl border border-[var(--surface-border-strong)] px-3 py-2 sm:px-3.5 sm:py-2.5 text-left text-xs font-medium text-ink hover:bg-[#1e4235] hover:text-white hover:border-[#1e4235] transition-colors"
                 >
                   {r.name}
                 </button>
@@ -2986,7 +3027,7 @@ const Office3D = () => {
             <button
               type="button"
               onClick={() => visitRoom('contact')}
-              className="w-full mt-2.5 rounded-xl border border-[#1e4235]/30 bg-[#1e4235]/8 hover:bg-[#1e4235] text-ink hover:text-white px-3.5 py-2.5 text-left text-xs font-semibold flex items-center justify-between transition-colors"
+              className="w-full mt-2 sm:mt-2.5 rounded-xl border border-[#1e4235]/30 bg-[#1e4235]/8 hover:bg-[#1e4235] text-ink hover:text-white px-3 py-2.5 sm:px-3.5 text-left text-xs font-semibold flex items-center justify-between transition-colors"
             >
               <span>Meet the Founder — Nishant</span>
               <ArrowRight className="w-3.5 h-3.5" />
@@ -2994,7 +3035,7 @@ const Office3D = () => {
             <button
               type="button"
               onClick={() => setShowReceptionMenu(false)}
-              className="mt-3 text-[11px] font-medium text-ink-faint hover:text-ink underline underline-offset-2"
+              className="mt-2.5 text-[11px] font-medium text-ink-faint hover:text-ink underline underline-offset-2"
             >
               Just exploring
             </button>
@@ -3011,7 +3052,7 @@ const Office3D = () => {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 10 }}
             onClick={skipWalk}
-            className="fixed bottom-16 left-1/2 -translate-x-1/2 z-30 rounded-full border border-[var(--surface-border-strong)] bg-white/95 dark:bg-[var(--surface-card-solid)]/95 px-4 py-1.5 text-[11px] font-medium text-ink shadow-lg hover:bg-[#1e4235] hover:text-white transition-colors"
+            className="fixed bottom-[7.25rem] sm:bottom-16 left-1/2 -translate-x-1/2 z-30 rounded-full border border-[var(--surface-border-strong)] bg-white/95 dark:bg-[var(--surface-card-solid)]/95 px-4 py-1.5 text-[11px] font-medium text-ink shadow-lg hover:bg-[#1e4235] hover:text-white transition-colors"
           >
             Skip walk ↗
           </motion.button>
@@ -3026,7 +3067,7 @@ const Office3D = () => {
             initial={{ opacity: 0, y: -12, scale: 0.96 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -10, scale: 0.96 }}
-            className="fixed top-28 left-1/2 -translate-x-1/2 z-30 max-w-md w-[88%] rounded-2xl border border-[var(--surface-border-strong)] bg-[var(--surface-card-solid)]/95 backdrop-blur-lg p-3.5 shadow-2xl pointer-events-none"
+            className="fixed top-14 sm:top-28 left-1/2 -translate-x-1/2 z-30 max-w-md w-[90%] rounded-2xl border border-[var(--surface-border-strong)] bg-[var(--surface-card-solid)]/95 backdrop-blur-lg p-3 sm:p-3.5 shadow-2xl pointer-events-none"
           >
             <div className="flex items-start gap-2.5">
               <ShieldCheck className="w-4 h-4 text-emerald-600 mt-0.5 flex-shrink-0" />
@@ -3043,10 +3084,70 @@ const Office3D = () => {
         )}
       </AnimatePresence>
 
-      {/* ===== BOTTOM FLOATING CONTROL PILL (VIEW PRESETS + TOUR!) ===== */}
-      <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-30 max-w-[95vw]">
-        <div className="rounded-full border border-[var(--surface-border-strong)] bg-[var(--surface-card-solid)]/94 backdrop-blur-xl px-2 py-1.5 shadow-2xl flex items-center gap-1.5 sm:gap-2 overflow-x-auto scrollbar-hide">
-          {/* City / Campus / Interior quick zoom presets */}
+      {/* ===== MOBILE TWO-TIER THUMB DOCK (< sm) ===== */}
+      <div className="sm:hidden fixed bottom-[max(0.75rem,env(safe-area-inset-bottom))] left-3 right-3 z-30 flex flex-col gap-1.5">
+        {/* Row 1: Scrollable compact room selector */}
+        <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-hide px-0.5">
+          {ROOMS.map((r) => {
+            const active = selectedRoom === r.id;
+            const Icon = ROOM_ICONS[r.id];
+            return (
+              <button
+                key={r.id}
+                type="button"
+                onClick={() => visitRoom(r.id)}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-[11px] font-medium whitespace-nowrap transition-colors shadow-sm ${
+                  active
+                    ? 'text-ink border-transparent font-semibold'
+                    : 'bg-[var(--surface-card-solid)]/90 border-[var(--surface-border-strong)] text-ink-muted'
+                }`}
+                style={active ? { backgroundColor: r.accent, color: '#ffffff' } : undefined}
+              >
+                <Icon className="w-3 h-3 flex-shrink-0" />
+                <span>{SHORT_ROOM_LABELS[r.id]}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Row 2: View presets + Next Room CTA */}
+        <div className="rounded-full border border-[var(--surface-border-strong)] bg-[var(--surface-card-solid)]/94 backdrop-blur-xl px-1.5 py-1.5 shadow-2xl flex items-center justify-between gap-1.5">
+          <div className="flex items-center gap-0.5">
+            {(['city', 'campus', 'interior'] as ViewPresetId[]).map((pid) => {
+              const active = viewPreset === pid;
+              return (
+                <button
+                  key={pid}
+                  type="button"
+                  onClick={() => goToPreset(pid)}
+                  className={`px-3 py-1.5 rounded-full font-mono text-[10px] uppercase tracking-wider transition-all whitespace-nowrap ${
+                    active ? 'font-semibold' : 'text-ink-muted'
+                  }`}
+                  style={active ? { backgroundColor: 'var(--brand-soft)', color: 'var(--brand-text)' } : undefined}
+                >
+                  {VIEW_PRESETS[pid].label}
+                </button>
+              );
+            })}
+          </div>
+
+          <button
+            type="button"
+            onClick={() => {
+              const nextIdx = (ROOMS.findIndex((r) => r.id === selectedRoom) + 1) % ROOMS.length;
+              visitRoom(ROOMS[nextIdx].id);
+            }}
+            className="btn-brand inline-flex items-center gap-1 px-4 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap"
+          >
+            Next
+            <ArrowRight className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      </div>
+
+      {/* ===== DESKTOP FLOATING CONTROL PILL (sm+) ===== */}
+      <div className="hidden sm:block fixed bottom-4 left-1/2 -translate-x-1/2 z-30 max-w-[95vw]">
+        <div className="rounded-full border border-[var(--surface-border-strong)] bg-[var(--surface-card-solid)]/94 backdrop-blur-xl px-2 py-1.5 shadow-2xl flex items-center gap-2">
           <div className="flex items-center gap-1 pl-0.5">
             {(['city', 'campus', 'interior'] as ViewPresetId[]).map((pid) => {
               const active = viewPreset === pid;
@@ -3070,20 +3171,6 @@ const Office3D = () => {
           <span className="hidden md:inline font-mono text-[10px] uppercase tracking-wider text-ink-muted whitespace-nowrap px-1">
             WASD · Walk
           </span>
-
-          {/* Mobile quick room pills */}
-          <div className="flex sm:hidden items-center gap-1">
-            {ROOMS.slice(1).map((r) => (
-              <button
-                key={r.id}
-                type="button"
-                onClick={() => visitRoom(r.id)}
-                className="theme-chip px-2.5 py-1.5 rounded-full font-mono text-[10px] whitespace-nowrap"
-              >
-                {r.num}
-              </button>
-            ))}
-          </div>
 
           <button
             type="button"
