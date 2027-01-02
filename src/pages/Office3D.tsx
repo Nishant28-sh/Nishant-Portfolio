@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   ArrowRight,
@@ -14,6 +15,7 @@ import {
   Rocket,
   RotateCcw,
   ShieldCheck,
+  Sparkles,
   Trophy,
   User,
   Volume2,
@@ -21,6 +23,20 @@ import {
 } from 'lucide-react';
 import { useTheme } from '@/components/ThemeProvider';
 import OfficeDetailDrawer, { type OfficePanel } from '@/components/OfficeDetailDrawer';
+import {
+  addDriftingClouds,
+  buildProceduralPlanter,
+  buildProceduralSculpture,
+  createBuildingFacadeTex,
+  createDisplacedTerrain,
+  createGlowSprite,
+  createPBRTextureSet,
+  createProceduralEnvMap,
+  createRaymarchedOrbMaterial,
+  createSkyDome,
+  createVolumetricConeMaterial,
+  populateInstancedEnvironment,
+} from '@/lib/officeGraphics';
 
 type RoomId = 'reception' | 'about' | 'projects' | 'skills' | 'experience' | 'contact';
 
@@ -68,7 +84,7 @@ const ROOMS: RoomSpec[] = [
     guidePos: [0, -3.55],
     playerPos: [0, -0.3],
     greeting: 'Returning to the Reception Desk.',
-    arrival: 'Namaste! Aapko kya kaam hai? Select any room and I will walk you there.',
+    arrival: 'Welcome! How can I help you today? Select any room and I will walk you there.',
     panel: null,
   },
   {
@@ -88,8 +104,8 @@ const ROOMS: RoomSpec[] = [
     lookAt: [-9.6, 1.0, -2.2],
     guidePos: [-6.8, -1.8],
     playerPos: [-5.6, -2.4],
-    greeting: 'Ji bilkul! Follow me to the About Studio.',
-    arrival: 'Welcome to the About Studio — Nishant ki story aur background yahan hai.',
+    greeting: 'Of course! Follow me to the About Studio.',
+    arrival: "Welcome to the About Studio — Nishant's story and background are right here.",
     panel: 'about',
   },
   {
@@ -109,7 +125,7 @@ const ROOMS: RoomSpec[] = [
     lookAt: [9.6, 1.0, -2.2],
     guidePos: [6.8, -1.8],
     playerPos: [5.6, -2.4],
-    greeting: 'Great choice! Chaliye Projects Lab — IDEAS 4.0 showcase wahin hai.',
+    greeting: 'Great choice! Let me walk you to the Projects Lab — the IDEAS 4.0 showcase is right inside.',
     arrival: 'Here is the Projects Lab with IDEAS 4.0 & all shipped builds.',
     panel: 'projects',
   },
@@ -130,8 +146,8 @@ const ROOMS: RoomSpec[] = [
     lookAt: [-9.6, 1.0, -10.5],
     guidePos: [-6.8, -10.1],
     playerPos: [-5.6, -10.8],
-    greeting: 'Sure! Aaiye Skills Deck chalte hain.',
-    arrival: 'Welcome to the Skills Deck — poora production stack yahan hai.',
+    greeting: 'Sure! Let us head over to the Skills Deck.',
+    arrival: 'Welcome to the Skills Deck — the full production tech stack is showcased here.',
     panel: 'skills',
   },
   {
@@ -168,8 +184,8 @@ const ROOMS: RoomSpec[] = [
     cz: -10.5,
     width: 9.2,
     depth: 8.2,
-    camPos: [0, 8.8, -0.6],
-    lookAt: [0, 1.3, -11.4],
+    camPos: [2.4, 7.6, -1.6],
+    lookAt: [0, 1.25, -11.4],
     guidePos: [-1.45, -7.8],
     playerPos: [0.35, -7.4],
     greeting: 'Perfect! Let me walk you straight to Nishant’s Cabin.',
@@ -292,6 +308,14 @@ const playTone = (freq: number, dur = 0.14, gainVal = 0.035, delay = 0) => {
   } catch {
     // ignore autoplay restriction
   }
+};
+
+/** Warm two-note Westminster "Ding-Dong" doorbell chime using Web Audio API. */
+const playDoorbell = () => {
+  playTone(659.25, 0.48, 0.055, 0);
+  playTone(1318.5, 0.34, 0.018, 0);
+  playTone(523.25, 0.72, 0.055, 0.36);
+  playTone(1046.5, 0.42, 0.016, 0.36);
 };
 
 const lerpAngle = (current: number, target: number, alpha: number) => {
@@ -509,73 +533,212 @@ interface MovingVehicle {
   speed: number;
 }
 
-/** Stylized moving vehicle with spinning wheels, headlights & taillights. */
+/** High-detail clearcoat automotive vehicle with curved body, 5-spoke alloy wheels, grille, plates, rails & LED light bars. */
 const buildRoadVehicle = (
   kind: 'sedan' | 'suv' | 'van' | 'hatch',
   color: number,
   headMat: THREE.MeshBasicMaterial,
-  tailMat: THREE.MeshBasicMaterial
+  tailMat: THREE.MeshBasicMaterial,
+  showBeamHalos = true
 ): { group: THREE.Group; wheels: THREE.Object3D[] } => {
   const g = new THREE.Group();
-  const bodyMat = new THREE.MeshStandardMaterial({ color, roughness: 0.32, metalness: 0.32 });
-  const glassMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.14, metalness: 0.65 });
-  const wheelMat = new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.85 });
-  const rimMat = new THREE.MeshStandardMaterial({ color: 0xd4d4d8, metalness: 0.6, roughness: 0.3 });
+  const bodyMat = new THREE.MeshPhysicalMaterial({
+    color,
+    roughness: 0.2,
+    metalness: 0.54,
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.05,
+  });
+  const glassMat = new THREE.MeshPhysicalMaterial({
+    color: 0x111a26,
+    roughness: 0.05,
+    metalness: 0.28,
+    clearcoat: 1.0,
+    reflectivity: 1.0,
+  });
+  const trimMat = new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.72, metalness: 0.25 });
+  const chromeMat = new THREE.MeshStandardMaterial({ color: 0xe5e7eb, metalness: 0.94, roughness: 0.14 });
+  const wheelMat = new THREE.MeshStandardMaterial({ color: 0x141416, roughness: 0.88 });
+  const plateMat = new THREE.MeshBasicMaterial({ color: 0xf8fafc });
 
-  const dims =
-    kind === 'van'
-      ? { w: 1.72, lh: 1.25, ll: 4.1, cw: 1.66, ch: 0.42, cl: 1.15, cz: 1.2, wy: 0.34, wz: 1.28 }
-      : kind === 'suv'
-        ? { w: 1.78, lh: 0.68, ll: 3.9, cw: 1.62, ch: 0.64, cl: 2.35, cz: -0.25, wy: 0.35, wz: 1.18 }
-        : kind === 'hatch'
-          ? { w: 1.58, lh: 0.54, ll: 2.95, cw: 1.44, ch: 0.52, cl: 1.65, cz: -0.22, wy: 0.28, wz: 0.9 }
-          : { w: 1.68, lh: 0.56, ll: 3.6, cw: 1.48, ch: 0.5, cl: 1.88, cz: -0.18, wy: 0.3, wz: 1.08 };
+  const w = kind === 'van' ? 1.74 : kind === 'suv' ? 1.78 : kind === 'hatch' ? 1.58 : 1.68;
+  const wy = kind === 'van' ? 0.34 : kind === 'suv' ? 0.37 : kind === 'hatch' ? 0.29 : 0.32;
+  const wz = kind === 'van' ? 1.3 : kind === 'suv' ? 1.24 : kind === 'hatch' ? 0.96 : 1.16;
+  const frontZ = kind === 'van' ? 2.04 : kind === 'suv' ? 1.98 : kind === 'hatch' ? 1.54 : 1.88;
+  const rearZ = -frontZ;
 
-  const lower = new THREE.Mesh(new THREE.BoxGeometry(dims.w, dims.lh, dims.ll), bodyMat);
-  lower.position.y = dims.wy + dims.lh / 2;
-  lower.castShadow = true;
-  lower.receiveShadow = true;
-  g.add(lower);
-
+  // Smooth curved side silhouette using quadratic curves (+X forward -> rotated to +Z!)
+  const sh = new THREE.Shape();
   if (kind === 'van') {
-    const cab = new THREE.Mesh(new THREE.BoxGeometry(dims.cw, dims.ch, dims.cl), glassMat);
-    cab.position.set(0, dims.wy + dims.lh * 0.72, dims.cz);
-    g.add(cab);
+    sh.moveTo(-2.0, 0.34);
+    sh.lineTo(1.98, 0.34);
+    sh.quadraticCurveTo(2.08, 0.65, 2.02, 0.96);
+    sh.quadraticCurveTo(1.88, 1.44, 1.48, 1.74);
+    sh.lineTo(-1.82, 1.78);
+    sh.quadraticCurveTo(-2.04, 1.72, -2.02, 1.42);
+  } else if (kind === 'suv') {
+    sh.moveTo(-1.92, 0.36);
+    sh.lineTo(1.92, 0.36);
+    sh.quadraticCurveTo(2.02, 0.7, 1.9, 0.96);
+    sh.lineTo(1.02, 1.08);
+    sh.quadraticCurveTo(0.68, 1.48, 0.38, 1.64);
+    sh.lineTo(-1.5, 1.66);
+    sh.quadraticCurveTo(-1.82, 1.6, -1.9, 1.02);
+  } else if (kind === 'hatch') {
+    sh.moveTo(-1.46, 0.3);
+    sh.lineTo(1.46, 0.3);
+    sh.quadraticCurveTo(1.58, 0.58, 1.46, 0.8);
+    sh.lineTo(0.72, 0.9);
+    sh.quadraticCurveTo(0.38, 1.26, 0.12, 1.38);
+    sh.lineTo(-1.02, 1.4);
+    sh.quadraticCurveTo(-1.38, 1.24, -1.48, 0.76);
   } else {
-    const cabin = new THREE.Mesh(new THREE.BoxGeometry(dims.cw, dims.ch, dims.cl), bodyMat);
-    cabin.position.set(0, dims.wy + dims.lh + dims.ch / 2 - 0.04, dims.cz);
-    cabin.castShadow = true;
-    const glass = new THREE.Mesh(new THREE.BoxGeometry(dims.cw + 0.03, dims.ch * 0.72, dims.cl * 0.84), glassMat);
-    glass.position.set(0, dims.wy + dims.lh + dims.ch * 0.44, dims.cz);
-    g.add(cabin, glass);
+    sh.moveTo(-1.82, 0.32);
+    sh.lineTo(1.82, 0.32);
+    sh.quadraticCurveTo(1.94, 0.62, 1.8, 0.82);
+    sh.lineTo(0.84, 0.94);
+    sh.quadraticCurveTo(0.46, 1.34, 0.16, 1.42);
+    sh.lineTo(-0.88, 1.42);
+    sh.quadraticCurveTo(-1.26, 1.22, -1.42, 0.92);
+    sh.lineTo(-1.76, 0.86);
+    sh.quadraticCurveTo(-1.88, 0.68, -1.82, 0.32);
   }
+  sh.closePath();
 
-  // Headlights (+Z front) & taillights (-Z back)
-  [-dims.w * 0.33, dims.w * 0.33].forEach((lx) => {
-    const hl = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.14, 0.06), headMat);
-    hl.position.set(lx, dims.wy + 0.36, dims.ll / 2 + 0.02);
-    const tl = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.13, 0.06), tailMat);
-    tl.position.set(lx, dims.wy + 0.38, -dims.ll / 2 - 0.02);
-    g.add(hl, tl);
+  const bodyGeo = new THREE.ExtrudeGeometry(sh, {
+    depth: w - 0.16,
+    bevelEnabled: true,
+    bevelThickness: 0.09,
+    bevelSize: 0.06,
+    bevelSegments: 3,
+    curveSegments: 10,
+  });
+  bodyGeo.translate(0, 0, -(w - 0.16) / 2);
+  bodyGeo.rotateY(-Math.PI / 2);
+  const bodyMesh = new THREE.Mesh(bodyGeo, bodyMat);
+  bodyMesh.castShadow = true;
+  bodyMesh.receiveShadow = true;
+  g.add(bodyMesh);
+
+  // Dark lower rocker skirt & sculpted front/rear bumpers
+  const bumperF = new THREE.Mesh(new THREE.BoxGeometry(w - 0.08, 0.22, 0.14), trimMat);
+  bumperF.position.set(0, 0.42, frontZ);
+  const bumperR = new THREE.Mesh(new THREE.BoxGeometry(w - 0.08, 0.22, 0.14), trimMat);
+  bumperR.position.set(0, 0.42, rearZ);
+  const skirt = new THREE.Mesh(new THREE.BoxGeometry(w + 0.01, 0.09, (frontZ - rearZ) * 0.72), trimMat);
+  skirt.position.set(0, 0.34, 0);
+  g.add(bumperF, bumperR, skirt);
+
+  // Recessed front radiator grille w/ chrome slat bars
+  const grilleW = w * 0.52;
+  const grille = new THREE.Mesh(new THREE.BoxGeometry(grilleW, 0.2, 0.06), trimMat);
+  grille.position.set(0, wy + 0.31, frontZ + 0.05);
+  const chromeBar = new THREE.Mesh(new THREE.BoxGeometry(grilleW - 0.06, 0.03, 0.075), chromeMat);
+  chromeBar.position.set(0, wy + 0.32, frontZ + 0.06);
+  g.add(grille, chromeBar);
+
+  // Crisp front & rear license plates
+  const plateF = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.12, 0.03), plateMat);
+  plateF.position.set(0, 0.43, frontZ + 0.075);
+  const plateR = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.12, 0.03), plateMat);
+  plateR.position.set(0, 0.5, rearZ - 0.075);
+  g.add(plateF, plateR);
+
+  // Flush tinted greenhouse cabin windows + side B-pillars
+  const glassW = w - 0.02;
+  const glassBox =
+    kind === 'van'
+      ? new THREE.Mesh(new THREE.BoxGeometry(w - 0.06, 0.48, 0.76), glassMat)
+      : new THREE.Mesh(
+          new THREE.BoxGeometry(
+            glassW,
+            kind === 'suv' ? 0.42 : 0.34,
+            kind === 'suv' ? 1.88 : kind === 'hatch' ? 1.24 : 1.48
+          ),
+          glassMat
+        );
+  glassBox.position.set(
+    0,
+    kind === 'van' ? 1.36 : kind === 'suv' ? 1.34 : 1.15,
+    kind === 'van' ? 1.54 : kind === 'suv' ? -0.44 : -0.2
+  );
+  g.add(glassBox);
+
+  // Side mirrors & chrome door handles
+  [-w / 2 - 0.05, w / 2 + 0.05].forEach((mx) => {
+    const mirror = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.085, 0.2), bodyMat);
+    mirror.position.set(mx, kind === 'van' ? 1.12 : 0.96, kind === 'van' ? 1.18 : 0.5);
+    const hFront = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.035, 0.16), chromeMat);
+    hFront.position.set(mx > 0 ? w / 2 + 0.02 : -w / 2 - 0.02, 0.78, 0.08);
+    g.add(mirror, hFront);
   });
 
+  // Roof rails on SUVs, shark-fin antenna on sedans & hatchbacks
+  if (kind === 'suv') {
+    [-0.58, 0.58].forEach((rx) => {
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.055, 1.95), chromeMat);
+      rail.position.set(rx, 1.74, -0.5);
+      g.add(rail);
+    });
+  } else if (kind === 'sedan' || kind === 'hatch') {
+    const fin = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.16, 4), trimMat);
+    fin.position.set(0, kind === 'sedan' ? 1.54 : 1.5, -0.68);
+    g.add(fin);
+  }
+
+  // Swept LED headlights + full-width sleek rear taillight bar
+  [-w * 0.34, w * 0.34].forEach((lx) => {
+    const hl = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.095, 0.07), headMat);
+    hl.position.set(lx, wy + 0.38, frontZ + 0.045);
+    g.add(hl);
+    if (showBeamHalos) {
+      const beam = createGlowSprite(0xfff6cf, 0.72, 0.34);
+      beam.position.set(lx, wy + 0.38, frontZ + 0.18);
+      g.add(beam);
+    }
+  });
+  const tailBar = new THREE.Mesh(new THREE.BoxGeometry(w - 0.18, 0.075, 0.06), tailMat);
+  tailBar.position.set(0, wy + 0.42, rearZ - 0.045);
+  g.add(tailBar);
+
+  // Soft ground AO contact shadow beneath vehicle
+  const shMesh = makeContactShadow(w * 0.92);
+  shMesh.position.set(0, 0.03, 0);
+  shMesh.scale.set(0.76, 1.54, 1);
+  g.add(shMesh);
+
+  // Detailed wheel-well arches + 5-spoke spinning alloy rims inside rubber tires!
   const wheels: THREE.Object3D[] = [];
-  const wGeo = new THREE.CylinderGeometry(dims.wy, dims.wy, 0.22, 12);
-  const rGeo = new THREE.CylinderGeometry(dims.wy * 0.5, dims.wy * 0.5, 0.24, 8);
+  const archGeo = new THREE.CylinderGeometry(wy + 0.09, wy + 0.09, 0.28, 16, 1, false, 0, Math.PI);
+  const tireGeo = new THREE.CylinderGeometry(wy, wy, 0.24, 20);
+  const hubGeo = new THREE.CylinderGeometry(wy * 0.62, wy * 0.62, 0.255, 16);
+  const spokeGeo = new THREE.BoxGeometry(0.055, wy * 1.12, 0.27);
   [
-    [-dims.w / 2 - 0.02, dims.wz],
-    [dims.w / 2 + 0.02, dims.wz],
-    [-dims.w / 2 - 0.02, -dims.wz],
-    [dims.w / 2 + 0.02, -dims.wz],
-  ].forEach(([wx, wz]) => {
+    [-w / 2 - 0.01, wz],
+    [w / 2 + 0.01, wz],
+    [-w / 2 - 0.01, -wz],
+    [w / 2 + 0.01, -wz],
+  ].forEach(([wx, wzPos]) => {
+    const arch = new THREE.Mesh(archGeo, trimMat);
+    arch.rotation.z = Math.PI / 2;
+    arch.position.set(wx > 0 ? wx - 0.04 : wx + 0.04, wy + 0.02, wzPos);
+    g.add(arch);
+
     const wg = new THREE.Group();
-    wg.position.set(wx, dims.wy, wz);
-    const tire = new THREE.Mesh(wGeo, wheelMat);
+    wg.position.set(wx, wy, wzPos);
+    const tire = new THREE.Mesh(tireGeo, wheelMat);
     tire.rotation.z = Math.PI / 2;
     tire.castShadow = true;
-    const rim = new THREE.Mesh(rGeo, rimMat);
-    rim.rotation.z = Math.PI / 2;
-    wg.add(tire, rim);
+    const innerDisc = new THREE.Mesh(hubGeo, trimMat);
+    innerDisc.rotation.z = Math.PI / 2;
+    wg.add(tire, innerDisc);
+    // 5-spoke brushed alloy star pattern!
+    for (let si = 0; si < 3; si++) {
+      const spoke = new THREE.Mesh(spokeGeo, chromeMat);
+      spoke.rotation.y = Math.PI / 2;
+      spoke.rotation.x = (si / 3) * Math.PI;
+      wg.add(spoke);
+    }
     g.add(wg);
     wheels.push(wg);
   });
@@ -602,7 +765,9 @@ const addStreetLamp = (
   arm.position.set(0.4, 4.16, 0);
   const bulb = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.12, 0.24), lampMat);
   bulb.position.set(0.75, 4.08, 0);
-  g.add(pole, arm, bulb);
+  const halo = createGlowSprite(0xffea99, 2.2, 0.42);
+  halo.position.set(0.75, 4.04, 0);
+  g.add(pole, arm, bulb, halo);
   scene.add(g);
 };
 
@@ -652,12 +817,25 @@ const addShopBuilding = (
   ac.castShadow = true;
   g.add(body, roof, ac);
 
-  // Glowing storefront glass (+Z front face)
-  const glass = new THREE.Mesh(new THREE.PlaneGeometry(cfg.w * 0.78, Math.min(2.6, cfg.h * 0.45)), cfg.windowMat);
+  // Glowing storefront glass (+Z front face) with crisp steel mullions & brass door handle
+  const winW = cfg.w * 0.78;
+  const winH = Math.min(2.6, cfg.h * 0.45);
+  const glass = new THREE.Mesh(new THREE.PlaneGeometry(winW, winH), cfg.windowMat);
   glass.position.set(0, 1.55, cfg.d / 2 + 0.03);
+  g.add(glass);
+  [-winW * 0.5, -winW * 0.22, winW * 0.22, winW * 0.5].forEach((mx) => {
+    const mullion = new THREE.Mesh(new THREE.BoxGeometry(0.08, winH + 0.08, 0.09), trimMat);
+    mullion.position.set(mx, 1.55, cfg.d / 2 + 0.04);
+    g.add(mullion);
+  });
   const door = new THREE.Mesh(new THREE.BoxGeometry(1.2, 2.25, 0.12), trimMat);
   door.position.set(0, 1.12, cfg.d / 2 + 0.02);
-  g.add(glass, door);
+  const handle = new THREE.Mesh(
+    new THREE.BoxGeometry(0.06, 0.34, 0.06),
+    new THREE.MeshStandardMaterial({ color: 0xfbbf24, metalness: 0.9, roughness: 0.2 })
+  );
+  handle.position.set(0.42, 1.12, cfg.d / 2 + 0.1);
+  g.add(door, handle);
 
   // Angled storefront awning
   const awning = new THREE.Mesh(new THREE.BoxGeometry(cfg.w * 0.88, 0.18, 1.5), awningMat);
@@ -765,9 +943,19 @@ const addFramedGlassWall = (
   }
 };
 
-/** Signature oak doorway frame with centered sage-green plaque above lintel (`NISHANT CABIN`). */
+/** Signature oak doorway frame + hinged glass/walnut executive door + illuminated doorbell panel! */
 const addOakPortalDoor = (scene: THREE.Scene, x: number, z: number, label: string) => {
-  const oakMat = new THREE.MeshStandardMaterial({ color: 0xc9a372, roughness: 0.55 });
+  const oakMat = new THREE.MeshStandardMaterial({ color: 0xc9a372, roughness: 0.52 });
+  const walnutMat = new THREE.MeshStandardMaterial({ color: 0x3b2a1e, roughness: 0.42 });
+  const brassMat = new THREE.MeshStandardMaterial({ color: 0xd9a84e, metalness: 0.9, roughness: 0.18 });
+  const frostGlass = new THREE.MeshPhysicalMaterial({
+    color: 0xe2efe9,
+    transparent: true,
+    opacity: 0.52,
+    roughness: 0.24,
+    clearcoat: 0.9,
+  });
+
   const doorW = 2.6;
   const doorH = 2.25;
   const postL = new THREE.Mesh(new THREE.BoxGeometry(0.18, doorH, 0.28), oakMat);
@@ -790,6 +978,68 @@ const addOakPortalDoor = (scene: THREE.Scene, x: number, z: number, label: strin
   const plaqueBack = new THREE.Mesh(new THREE.BoxGeometry(2.22, 0.58, 0.08), oakMat);
   plaqueBack.position.set(x, 0.14 + doorH + 0.44, z + 0.1);
   scene.add(postL, postR, lintel, plaqueBack, plaque);
+
+  // Hinged Executive Walnut & Frosted-Glass Door Leaf (pivots inward from left jamb!)
+  const leafW = doorW - 0.18;
+  const leafH = doorH - 0.08;
+  const doorPivot = new THREE.Group();
+  doorPivot.position.set(x - leafW / 2, 0.14, z);
+
+  const stileL = new THREE.Mesh(new THREE.BoxGeometry(0.16, leafH, 0.09), walnutMat);
+  stileL.position.set(0.08, leafH / 2, 0);
+  stileL.castShadow = true;
+  const stileR = new THREE.Mesh(new THREE.BoxGeometry(0.16, leafH, 0.09), walnutMat);
+  stileR.position.set(leafW - 0.08, leafH / 2, 0);
+  stileR.castShadow = true;
+  const railBot = new THREE.Mesh(new THREE.BoxGeometry(leafW, 0.48, 0.09), walnutMat);
+  railBot.position.set(leafW / 2, 0.24, 0);
+  railBot.castShadow = true;
+  const railTop = new THREE.Mesh(new THREE.BoxGeometry(leafW, 0.16, 0.09), walnutMat);
+  railTop.position.set(leafW / 2, leafH - 0.08, 0);
+  const midRail = new THREE.Mesh(new THREE.BoxGeometry(leafW - 0.24, 0.1, 0.08), walnutMat);
+  midRail.position.set(leafW / 2, leafH * 0.52, 0);
+  const glassPane = new THREE.Mesh(new THREE.BoxGeometry(leafW - 0.3, leafH - 0.68, 0.03), frostGlass);
+  glassPane.position.set(leafW / 2, 0.48 + (leafH - 0.64) / 2, 0);
+  // Subtle `FOUNDER` plate on door
+  const doorSign = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.86, 0.2),
+    new THREE.MeshBasicMaterial({
+      map: makeSignTex('FOUNDER', { bg: '#163327', fg: '#f8e6b8', w: 280, h: 64 }),
+    })
+  );
+  doorSign.position.set(leafW / 2, leafH * 0.52, 0.048);
+  // Tall brushed-brass pull handles on both sides of the door
+  [-0.085, 0.085].forEach((hz) => {
+    const pull = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.58, 8), brassMat);
+    pull.position.set(leafW - 0.26, 1.08, hz);
+    doorPivot.add(pull);
+  });
+  doorPivot.add(stileL, stileR, railBot, railTop, midRail, glassPane, doorSign);
+  scene.add(doorPivot);
+
+  // Illuminated Doorbell Intercom Panel on the right oak jamb (+Z outer face)
+  const bellBox = new THREE.Mesh(
+    new THREE.BoxGeometry(0.24, 0.44, 0.06),
+    new THREE.MeshStandardMaterial({ color: 0x1e2220, roughness: 0.38, metalness: 0.6 })
+  );
+  bellBox.position.set(x + doorW / 2 + 0.02, 1.24, z + 0.16);
+  const bellLedMat = new THREE.MeshStandardMaterial({
+    color: 0xfbbf24,
+    emissive: 0xf59e0b,
+    emissiveIntensity: 0.85,
+    roughness: 0.2,
+  });
+  const bellBtn = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.04, 16), bellLedMat);
+  bellBtn.rotation.x = Math.PI / 2;
+  bellBtn.position.set(x + doorW / 2 + 0.02, 1.18, z + 0.2);
+  const bellPulse = new THREE.Mesh(
+    new THREE.RingGeometry(0.075, 0.11, 20),
+    new THREE.MeshBasicMaterial({ color: 0x34d399, transparent: true, opacity: 0, side: THREE.DoubleSide })
+  );
+  bellPulse.position.set(x + doorW / 2 + 0.02, 1.18, z + 0.215);
+  scene.add(bellBox, bellBtn, bellPulse);
+
+  return { doorPivot, bellLedMat, bellPulse };
 };
 
 const makeLabelSprite = (
@@ -853,7 +1103,7 @@ const makeContactShadow = (rx = 0.48) => {
   return m;
 };
 
-/** Clean architectural diorama character (matches reference style!). */
+/** Realistic stylized architectural human figure with natural proportions, facial features, collar, belt, cuffs & sculpted shoes. */
 const buildChar = (
   torso: number,
   pants: number,
@@ -863,6 +1113,8 @@ const buildChar = (
     cap?: boolean;
     backpack?: boolean;
     bun?: boolean;
+    blazer?: boolean;
+    glasses?: boolean;
     seated?: boolean;
     baseY?: number;
     label?: string;
@@ -874,101 +1126,245 @@ const buildChar = (
 ): CharRig => {
   const group = new THREE.Group();
   const baseY = opts.baseY ?? 0;
-  const skinMat = new THREE.MeshStandardMaterial({ color: opts.skin ?? 0xe7bc98, roughness: 0.62 });
-  const torsoMat = new THREE.MeshStandardMaterial({ color: torso, roughness: 0.56 });
+  const skinMat = new THREE.MeshStandardMaterial({
+    color: opts.skin ?? 0xe4b58f,
+    roughness: 0.58,
+    metalness: 0.02,
+  });
+  const torsoMat = new THREE.MeshStandardMaterial({
+    color: torso,
+    roughness: opts.blazer ? 0.48 : 0.62,
+    metalness: opts.blazer ? 0.05 : 0.0,
+  });
+  const shirtInnerMat = new THREE.MeshStandardMaterial({ color: 0xf4f2ed, roughness: 0.68 });
   const pantsMat = new THREE.MeshStandardMaterial({ color: pants, roughness: 0.72 });
-  const hairMat = new THREE.MeshStandardMaterial({ color: opts.hair ?? 0x261c17, roughness: 0.82 });
-  const shoeMat = new THREE.MeshStandardMaterial({ color: 0xf4f2ec, roughness: 0.5 });
+  const beltMat = new THREE.MeshStandardMaterial({ color: 0x1e1916, roughness: 0.48 });
+  const brassMat = new THREE.MeshStandardMaterial({ color: 0xd9a84e, metalness: 0.9, roughness: 0.2 });
+  const hairMat = new THREE.MeshStandardMaterial({ color: opts.hair ?? 0x221812, roughness: 0.78 });
+  const shoeMat = new THREE.MeshStandardMaterial({
+    color: opts.cap || opts.blazer ? 0x1c1917 : 0x334155,
+    roughness: opts.cap || opts.blazer ? 0.36 : 0.55,
+  });
+  const soleMat = new THREE.MeshStandardMaterial({ color: 0xf4f1eb, roughness: 0.68 });
 
   if (!opts.seated) {
     group.add(makeContactShadow(0.45));
   }
 
+  // Articulated legs with tapered trousers + rounded sneaker/loafer + sole
   const mkLeg = (x: number) => {
     const g = new THREE.Group();
-    g.position.set(x, 0.72, 0);
-    const l = new THREE.Mesh(new THREE.CapsuleGeometry(0.082, 0.42, 6, 10), pantsMat);
-    l.position.y = -0.27;
-    l.castShadow = true;
-    const sh = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.09, 0.25), shoeMat);
-    sh.position.set(0, -0.61, 0.04);
-    g.add(l, sh);
+    g.position.set(x, 0.74, 0);
+    const thigh = new THREE.Mesh(new THREE.CapsuleGeometry(0.082, 0.28, 6, 12), pantsMat);
+    thigh.position.y = -0.17;
+    thigh.castShadow = true;
+    const calf = new THREE.Mesh(new THREE.CapsuleGeometry(0.068, 0.28, 6, 12), pantsMat);
+    calf.position.y = -0.44;
+    calf.castShadow = true;
+    // Rounded shoe body + light sole
+    const shoe = new THREE.Mesh(new THREE.CapsuleGeometry(0.062, 0.13, 6, 10), shoeMat);
+    shoe.rotation.x = Math.PI / 2;
+    shoe.scale.set(1.05, 1.0, 0.82);
+    shoe.position.set(0, -0.64, 0.055);
+    shoe.castShadow = true;
+    const sole = new THREE.Mesh(new THREE.BoxGeometry(0.135, 0.028, 0.24), soleMat);
+    sole.position.set(0, -0.685, 0.05);
+    g.add(thigh, calf, shoe, sole);
     return g;
   };
-  const leftLeg = mkLeg(-0.115);
-  const rightLeg = mkLeg(0.115);
+  const leftLeg = mkLeg(-0.108);
+  const rightLeg = mkLeg(0.108);
 
-  const chest = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.185, 0.52, 14), torsoMat);
-  chest.position.y = 1.08;
+  // Pelvis / Hip block + leather belt + brass buckle
+  const pelvis = new THREE.Mesh(new THREE.CylinderGeometry(0.185, 0.19, 0.17, 16), pantsMat);
+  pelvis.scale.set(1.08, 1, 0.76);
+  pelvis.position.y = 0.79;
+  pelvis.castShadow = true;
+  const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.192, 0.192, 0.055, 16), beltMat);
+  belt.scale.set(1.08, 1, 0.78);
+  belt.position.y = 0.865;
+  const buckle = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.052, 0.03), brassMat);
+  buckle.position.set(0, 0.865, 0.155);
+  group.add(pelvis, belt, buckle);
+
+  // Sculpted elliptical torso + natural rounded shoulders
+  const chest = new THREE.Mesh(new THREE.CylinderGeometry(0.228, 0.186, 0.5, 18), torsoMat);
+  chest.scale.set(1.08, 1, 0.72);
+  chest.position.y = 1.11;
   chest.castShadow = true;
-  const shoulders = new THREE.Mesh(new THREE.CapsuleGeometry(0.095, 0.38, 6, 10), torsoMat);
+  const shoulders = new THREE.Mesh(new THREE.CapsuleGeometry(0.095, 0.36, 8, 12), torsoMat);
   shoulders.rotation.z = Math.PI / 2;
-  shoulders.position.y = 1.29;
+  shoulders.scale.set(1, 1, 0.82);
+  shoulders.position.y = 1.32;
   shoulders.castShadow = true;
   group.add(chest, shoulders);
+
+  // Shirt collar / blazer lapels & tie detail
+  if (opts.blazer) {
+    const shirtV = new THREE.Mesh(new THREE.ConeGeometry(0.088, 0.24, 4), shirtInnerMat);
+    shirtV.rotation.x = Math.PI;
+    shirtV.rotation.y = Math.PI / 4;
+    shirtV.scale.set(1, 1, 0.45);
+    shirtV.position.set(0, 1.28, 0.155);
+    const lapelL = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.26, 0.03), torsoMat);
+    lapelL.position.set(-0.075, 1.26, 0.16);
+    lapelL.rotation.z = 0.24;
+    const lapelR = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.26, 0.03), torsoMat);
+    lapelR.position.set(0.075, 1.26, 0.16);
+    lapelR.rotation.z = -0.24;
+    group.add(shirtV, lapelL, lapelR);
+  } else {
+    const collar = new THREE.Mesh(new THREE.TorusGeometry(0.086, 0.022, 8, 16), torsoMat);
+    collar.rotation.x = Math.PI / 2;
+    collar.position.set(0, 1.385, 0);
+    group.add(collar);
+  }
+
+  // Uniform epaulettes for security guard
+  if (opts.cap) {
+    [-0.19, 0.19].forEach((ex) => {
+      const ep = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.026, 0.075), brassMat);
+      ep.position.set(ex, 1.41, 0);
+      group.add(ep);
+    });
+  }
 
   if (opts.backpack) {
     const bp = new THREE.Mesh(
       new THREE.BoxGeometry(0.32, 0.4, 0.16),
       new THREE.MeshStandardMaterial({ color: 0x2b2926, roughness: 0.65 })
     );
-    bp.position.set(0, 1.1, -0.22);
+    bp.position.set(0, 1.12, -0.2);
     bp.castShadow = true;
     group.add(bp);
   }
 
-  const mkArm = (x: number) => {
+  // Visible natural neck joining shoulders to head
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.076, 0.14, 12), skinMat);
+  neck.position.set(0, 1.44, 0);
+  group.add(neck);
+
+  // Articulated arms with sleeve cuff, exposed wrist/hand & wristwatch
+  const mkArm = (x: number, isLeft: boolean) => {
     const g = new THREE.Group();
-    g.position.set(x, 1.26, 0);
-    const a = new THREE.Mesh(new THREE.CapsuleGeometry(0.064, 0.34, 6, 10), torsoMat);
-    a.position.y = -0.21;
-    a.castShadow = true;
-    const h = new THREE.Mesh(new THREE.SphereGeometry(0.066, 8, 8), skinMat);
-    h.position.y = -0.43;
-    g.add(a, h);
+    g.position.set(x, 1.3, 0);
+    const upper = new THREE.Mesh(new THREE.CapsuleGeometry(0.062, 0.19, 6, 12), torsoMat);
+    upper.position.y = -0.11;
+    upper.castShadow = true;
+    const fore = new THREE.Mesh(
+      new THREE.CapsuleGeometry(0.052, 0.17, 6, 12),
+      opts.blazer || opts.cap ? torsoMat : skinMat
+    );
+    fore.position.y = -0.29;
+    fore.castShadow = true;
+    const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.056, 0.056, 0.032, 12), shirtInnerMat);
+    cuff.position.y = opts.blazer ? -0.37 : -0.2;
+    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.056, 10, 10), skinMat);
+    hand.scale.set(0.88, 1.15, 0.72);
+    hand.position.y = -0.43;
+    g.add(upper, fore, cuff, hand);
+    if (isLeft) {
+      const watch = new THREE.Mesh(new THREE.CylinderGeometry(0.054, 0.054, 0.025, 12), brassMat);
+      watch.position.y = -0.36;
+      g.add(watch);
+    }
     return g;
   };
-  const leftArm = mkArm(-0.29);
-  const rightArm = mkArm(0.29);
+  const leftArm = mkArm(-0.285, true);
+  const rightArm = mkArm(0.285, false);
 
+  // Sculpted slightly-oval head with ears, nose, expressive eyes, eyebrows, smile & layered hair
   const head = new THREE.Group();
-  head.position.set(0, 1.59, 0);
-  const hm = new THREE.Mesh(new THREE.SphereGeometry(0.205, 16, 16), skinMat);
+  head.position.set(0, 1.63, 0);
+  const hm = new THREE.Mesh(new THREE.SphereGeometry(0.186, 20, 18), skinMat);
+  hm.scale.set(0.94, 1.06, 0.96);
   hm.castShadow = true;
-  const hair = new THREE.Mesh(
-    new THREE.SphereGeometry(0.216, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.56),
+  head.add(hm);
+
+  // Side ears
+  [-0.172, 0.172].forEach((ex) => {
+    const ear = new THREE.Mesh(new THREE.SphereGeometry(0.036, 8, 8), skinMat);
+    ear.scale.set(0.55, 1.05, 0.85);
+    ear.position.set(ex, 0.0, -0.01);
+    head.add(ear);
+  });
+
+  // Subtle sculpted nose bridge
+  const nose = new THREE.Mesh(new THREE.SphereGeometry(0.026, 8, 8), skinMat);
+  nose.scale.set(0.85, 1.15, 1.15);
+  nose.position.set(0, -0.015, 0.175);
+  head.add(nose);
+
+  // Expressive eyes (white sclera + dark iris) + subtle eyebrows
+  const scleraMat = new THREE.MeshBasicMaterial({ color: 0xf8fafc });
+  const irisMat = new THREE.MeshBasicMaterial({ color: 0x161412 });
+  const browMat = new THREE.MeshBasicMaterial({ color: opts.hair ?? 0x221812 });
+  [-0.062, 0.062].forEach((ex) => {
+    const sclera = new THREE.Mesh(new THREE.SphereGeometry(0.024, 10, 10), scleraMat);
+    sclera.scale.set(1.0, 0.85, 0.6);
+    sclera.position.set(ex, 0.022, 0.165);
+    const iris = new THREE.Mesh(new THREE.SphereGeometry(0.014, 8, 8), irisMat);
+    iris.position.set(ex, 0.022, 0.178);
+    const brow = new THREE.Mesh(new THREE.BoxGeometry(0.056, 0.014, 0.012), browMat);
+    brow.position.set(ex, 0.066, 0.166);
+    brow.rotation.z = ex < 0 ? 0.08 : -0.08;
+    head.add(sclera, iris, brow);
+  });
+
+  // Subtle friendly smile line
+  const smile = new THREE.Mesh(
+    new THREE.TorusGeometry(0.036, 0.007, 6, 12, Math.PI),
+    new THREE.MeshBasicMaterial({ color: 0x9c5a4a })
+  );
+  smile.rotation.z = Math.PI;
+  smile.position.set(0, -0.068, 0.16);
+  head.add(smile);
+
+  // Sleek modern glasses for Founder & select developers
+  if (opts.glasses) {
+    const frameMat = new THREE.MeshStandardMaterial({ color: 0x18181b, metalness: 0.6, roughness: 0.3 });
+    [-0.062, 0.062].forEach((gx) => {
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.039, 0.007, 6, 16), frameMat);
+      ring.position.set(gx, 0.022, 0.184);
+      head.add(ring);
+    });
+    const bridge = new THREE.Mesh(new THREE.BoxGeometry(0.046, 0.008, 0.008), frameMat);
+    bridge.position.set(0, 0.026, 0.186);
+    head.add(bridge);
+  }
+
+  // Multi-layered hair volume (cap + sculpted front fringe/quiff)
+  const hairBase = new THREE.Mesh(
+    new THREE.SphereGeometry(0.194, 20, 14, 0, Math.PI * 2, 0, Math.PI * 0.56),
     hairMat
   );
-  hair.position.y = 0.02;
-  hair.rotation.x = -0.24;
-  head.add(hm, hair);
+  hairBase.scale.set(0.95, 1.05, 0.98);
+  hairBase.position.y = 0.025;
+  hairBase.rotation.x = -0.26;
+  head.add(hairBase);
+
+  const fringe = new THREE.Mesh(new THREE.CapsuleGeometry(0.056, 0.18, 6, 10), hairMat);
+  fringe.rotation.z = Math.PI / 2;
+  fringe.rotation.y = 0.14;
+  fringe.position.set(0.01, 0.145, 0.115);
+  head.add(fringe);
 
   if (opts.bun) {
-    const bun = new THREE.Mesh(new THREE.SphereGeometry(0.095, 10, 10), hairMat);
-    bun.position.set(0, 0.07, -0.21);
+    const bun = new THREE.Mesh(new THREE.SphereGeometry(0.088, 12, 12), hairMat);
+    bun.position.set(0, 0.065, -0.205);
     head.add(bun);
   }
   if (opts.cap) {
-    const cm = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.45 });
-    const top = new THREE.Mesh(new THREE.CylinderGeometry(0.205, 0.22, 0.12, 16), cm);
+    const cm = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.42 });
+    const top = new THREE.Mesh(new THREE.CylinderGeometry(0.198, 0.21, 0.115, 18), cm);
     top.position.y = 0.16;
-    const visor = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.03, 0.2), cm);
-    visor.position.set(0, 0.1, 0.19);
-    const badge = new THREE.Mesh(
-      new THREE.SphereGeometry(0.03, 8, 8),
-      new THREE.MeshBasicMaterial({ color: 0xfbbf24 })
-    );
-    badge.position.set(0, 0.18, 0.2);
+    const visor = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.024, 0.19), cm);
+    visor.position.set(0, 0.105, 0.18);
+    visor.rotation.x = 0.08;
+    const badge = new THREE.Mesh(new THREE.SphereGeometry(0.028, 8, 8), brassMat);
+    badge.position.set(0, 0.175, 0.195);
     head.add(top, visor, badge);
   }
-
-  const eyeGeo = new THREE.SphereGeometry(0.024, 8, 8);
-  const eyeMat = new THREE.MeshBasicMaterial({ color: 0x161412 });
-  const le = new THREE.Mesh(eyeGeo, eyeMat);
-  le.position.set(-0.068, 0.01, 0.186);
-  const re = new THREE.Mesh(eyeGeo, eyeMat);
-  re.position.set(0.068, 0.01, 0.186);
-  head.add(le, re);
 
   group.add(leftLeg, rightLeg, leftArm, rightArm, head);
   if (opts.label) {
@@ -979,7 +1375,7 @@ const buildChar = (
       opts.labelFg ?? '#181613',
       opts.labelNoDot ?? false
     );
-    sp.position.set(0, 2.22, 0);
+    sp.position.set(0, 2.28, 0);
     group.add(sp);
   }
   group.position.y = baseY;
@@ -1199,6 +1595,9 @@ const Office3D = () => {
   const [toastMsg, setToastMsg] = useState<{ who: string; text: string; tone?: 'green' | 'amber' } | null>(null);
   const [soundOn, setSoundOn] = useState(true);
   const [loaded, setLoaded] = useState(false);
+  const [showFxPanel, setShowFxPanel] = useState(false);
+  const [volumetricOn, setVolumetricOn] = useState(true);
+  const [reflectOn, setReflectOn] = useState(true);
 
   const soundOnRef = useRef(true);
   const keysRef = useRef<Record<string, boolean>>({});
@@ -1221,9 +1620,23 @@ const Office3D = () => {
     waitTimer: number;
     path: THREE.Vector3[];
   }>({ active: false, waitTimer: 0, path: [] });
+  const founderDoorRef = useRef<{
+    stage: 'idle' | 'ringing' | 'open';
+    timer: number;
+    bellAge: number;
+    pendingRoom: RoomSpec | null;
+    pendingReturn: THREE.Vector3[];
+  }>({ stage: 'idle', timer: 0, bellAge: 99, pendingRoom: null, pendingReturn: [] });
+  const playerSeatedRef = useRef<{
+    seated: boolean;
+    walkingToSeat: boolean;
+    seatTimer: number;
+    pendingPanel: OfficePanel;
+  }>({ seated: false, walkingToSeat: false, seatTimer: 0, pendingPanel: null });
   const drawerTimerRef = useRef<number | null>(null);
   const sceneThemeRefs = useRef<{
     scene: THREE.Scene;
+    renderer: THREE.WebGLRenderer;
     hemi: THREE.HemisphereLight;
     dir: THREE.DirectionalLight;
     lobbyLight: THREE.PointLight;
@@ -1232,7 +1645,34 @@ const Office3D = () => {
     lampMat: THREE.MeshBasicMaterial;
     headMat: THREE.MeshBasicMaterial;
     shopWinMat: THREE.MeshStandardMaterial;
+    bollardGlowMat: THREE.MeshStandardMaterial;
+    raymarchMat: THREE.ShaderMaterial;
+    sunShaftMat: THREE.ShaderMaterial;
+    lampConeMat: THREE.ShaderMaterial;
+    sunShaftGroup: THREE.Group;
+    lampConeGroup: THREE.Group;
+    fountainReflector: Reflector;
+    lobbyReflector: Reflector;
+    envRT: THREE.WebGLRenderTarget;
+    skyMat: THREE.ShaderMaterial;
+    towerMats: THREE.MeshStandardMaterial[];
+    cloudMat: THREE.MeshStandardMaterial;
+    cabinLight: THREE.PointLight;
   } | null>(null);
+
+  useEffect(() => {
+    const refs = sceneThemeRefs.current;
+    if (!refs) return;
+    refs.sunShaftGroup.visible = volumetricOn;
+    refs.lampConeGroup.visible = volumetricOn;
+  }, [volumetricOn]);
+
+  useEffect(() => {
+    const refs = sceneThemeRefs.current;
+    if (!refs) return;
+    refs.fountainReflector.visible = reflectOn;
+    refs.lobbyReflector.visible = reflectOn;
+  }, [reflectOn]);
 
   useEffect(() => {
     soundOnRef.current = soundOn;
@@ -1246,14 +1686,36 @@ const Office3D = () => {
     const bgHex = dark ? 0x141517 : 0xe4e7ea;
     refs.scene.background = new THREE.Color(bgHex);
     if (refs.scene.fog instanceof THREE.Fog) refs.scene.fog.color.setHex(bgHex);
-    refs.hemi.intensity = dark ? 0.5 : 1.15;
-    refs.dir.intensity = dark ? 0.55 : 1.32;
-    refs.lobbyLight.intensity = dark ? 24 : 7;
-    refs.groundMat.color.setHex(dark ? 0x1f261f : 0xc6d4bb);
+    refs.hemi.intensity = dark ? 0.45 : 1.08;
+    refs.dir.intensity = dark ? 0.52 : 1.38;
+    refs.lobbyLight.intensity = dark ? 28 : 8;
+    refs.groundMat.color.setHex(dark ? 0x243023 : 0xd2e0c7);
     refs.islandMat.color.setHex(dark ? 0x2c2926 : 0xe2dfd7);
     refs.lampMat.color.setHex(dark ? 0xfef08a : 0xfff3c4);
     refs.headMat.color.setHex(dark ? 0xfef9c3 : 0xfaf7e8);
-    refs.shopWinMat.emissiveIntensity = dark ? 0.95 : 0.25;
+    refs.shopWinMat.emissiveIntensity = dark ? 1.15 : 0.28;
+    refs.bollardGlowMat.emissiveIntensity = dark ? 2.1 : 0.6;
+    refs.raymarchMat.uniforms.uDark.value = dark ? 1.0 : 0.0;
+    refs.raymarchMat.uniforms.uAccent.value.setHex(dark ? 0xfbbf24 : 0x1e4235);
+    refs.raymarchMat.uniforms.uRim.value.setHex(dark ? 0x38bdf8 : 0x7fa397);
+    refs.sunShaftMat.uniforms.uOpacity.value = dark ? 0.04 : 0.14;
+    refs.lampConeMat.uniforms.uOpacity.value = dark ? 0.24 : 0.05;
+    refs.skyMat.uniforms.uTop.value.setHex(dark ? 0x0b1020 : 0x5c9ce0);
+    refs.skyMat.uniforms.uMid.value.setHex(dark ? 0x1a2238 : 0xbcd8f2);
+    refs.skyMat.uniforms.uHorizon.value.setHex(dark ? 0x2f2622 : 0xede7dc);
+    refs.skyMat.uniforms.uSunColor.value.setHex(dark ? 0xf59e0b : 0xfff7e0);
+    refs.skyMat.uniforms.uDark.value = dark ? 1.0 : 0.0;
+    refs.cloudMat.opacity = dark ? 0.2 : 0.66;
+    refs.towerMats.forEach((tm) => {
+      tm.emissiveIntensity = dark ? 0.95 : 0.12;
+    });
+    refs.cabinLight.intensity = dark ? 18 : 6;
+
+    // Regenerate Image-Based Lighting (IBL) PMREM environment for dynamic sky reflections
+    const nextEnv = createProceduralEnvMap(refs.renderer, dark);
+    refs.envRT.dispose();
+    refs.envRT = nextEnv;
+    refs.scene.environment = nextEnv.texture;
   }, [theme]);
 
   useEffect(() => {
@@ -1302,72 +1764,109 @@ const Office3D = () => {
       camGoalRef.current.active = false;
     });
 
-    // ===== DAYLIGHT ARCHITECTURAL LIGHTING =====
-    const hemi = new THREE.HemisphereLight(0xfffdf8, 0xc8c0b0, dark ? 0.5 : 1.15);
+    // ===== IMAGE-BASED LIGHTING (PMREM) + TUNED SOFT SHADOW MAPPING =====
+    const envRT = createProceduralEnvMap(renderer, dark);
+    scene.environment = envRT.texture;
+    scene.environmentIntensity = 0.85;
+
+    const hemi = new THREE.HemisphereLight(0xfffdf8, 0xc8c0b0, dark ? 0.45 : 1.08);
     scene.add(hemi);
-    const dir = new THREE.DirectionalLight(0xfff6e8, dark ? 0.55 : 1.32);
+    const dir = new THREE.DirectionalLight(0xfff6e8, dark ? 0.52 : 1.38);
     dir.position.set(28, 42, 34);
     dir.castShadow = true;
-    const shadowSize = isMobileInit ? 1024 : 1536;
+    const shadowSize = isMobileInit ? 1024 : 2048;
     dir.shadow.mapSize.width = shadowSize;
     dir.shadow.mapSize.height = shadowSize;
     dir.shadow.camera.near = 4;
-    dir.shadow.camera.far = 135;
+    dir.shadow.camera.far = 140;
     dir.shadow.camera.left = -46;
     dir.shadow.camera.right = 46;
     dir.shadow.camera.top = 46;
     dir.shadow.camera.bottom = -46;
-    dir.shadow.bias = -0.0004;
+    dir.shadow.bias = -0.00035;
+    dir.shadow.normalBias = 0.035;
+    dir.shadow.radius = 2.6;
     scene.add(dir);
 
-    const lobbyLight = new THREE.PointLight(0xffcb82, dark ? 24 : 7, 36);
+    const lobbyLight = new THREE.PointLight(0xffcb82, dark ? 28 : 8, 36);
     lobbyLight.position.set(0, 5.5, -6.5);
-    scene.add(lobbyLight);
+    const cabinLight = new THREE.PointLight(0xffd29d, dark ? 18 : 6, 22);
+    cabinLight.position.set(0, 4.2, -11.2);
+    scene.add(lobbyLight, cabinLight);
 
-    // Dynamic theme-aware materials
-    const groundMat = new THREE.MeshStandardMaterial({ color: dark ? 0x1f261f : 0xc6d4bb, roughness: 0.96 });
-    const islandMat = new THREE.MeshStandardMaterial({ color: dark ? 0x2c2926 : 0xe2dfd7, roughness: 0.92 });
+    // Atmospheric Rayleigh Sky Dome + soft drifting clouds
+    const sky = createSkyDome(dark);
+    scene.add(sky.mesh);
+    const cloudSystem = addDriftingClouds(scene);
+    cloudSystem.material.opacity = dark ? 0.2 : 0.66;
+
+    // ===== PROCEDURAL PBR TEXTURE SETS (Albedo + Normal + Roughness + Displacement) =====
+    const meadowPbr = createPBRTextureSet('meadow', 14, 14);
+    const asphaltPbr = createPBRTextureSet('asphalt', 4, 4);
+    const oakPbr = createPBRTextureSet('oak', 3, 2);
+    const terrazzoPbr = createPBRTextureSet('terrazzo', 4, 3);
+
+    // Dynamic theme-aware PBR & Emissive materials
+    const { mesh: plaza, material: groundMat } = createDisplacedTerrain(meadowPbr, dark);
+    scene.add(plaza);
+    const islandMat = new THREE.MeshStandardMaterial({
+      color: dark ? 0x2c2926 : 0xe2dfd7,
+      normalMap: terrazzoPbr.normalMap,
+      normalScale: new THREE.Vector2(0.18, 0.18),
+      roughness: 0.88,
+    });
     const lampMat = new THREE.MeshBasicMaterial({ color: dark ? 0xfef08a : 0xfff3c4 });
     const headMat = new THREE.MeshBasicMaterial({ color: dark ? 0xfef9c3 : 0xfaf7e8 });
     const tailMat = new THREE.MeshBasicMaterial({ color: 0xef4444 });
     const shopWinMat = new THREE.MeshStandardMaterial({
       color: 0xffedd5,
       emissive: 0xf59e0b,
-      emissiveIntensity: dark ? 0.95 : 0.25,
-      roughness: 0.18,
+      emissiveIntensity: dark ? 1.15 : 0.28,
+      roughness: 0.14,
+      metalness: 0.2,
+    });
+    const bollardGlowMat = new THREE.MeshStandardMaterial({
+      color: 0xfef08a,
+      emissive: 0xfbbf24,
+      emissiveIntensity: dark ? 2.1 : 0.6,
+      roughness: 0.2,
     });
 
-    sceneThemeRefs.current = {
-      scene,
-      hemi,
-      dir,
-      lobbyLight,
-      groundMat,
-      islandMat,
-      lampMat,
-      headMat,
-      shopWinMat,
-    };
-
-    // Shared architectural materials (clean cream-white model aesthetic!)
+    // Shared architectural PBR materials
     const wallWhite = new THREE.MeshStandardMaterial({ color: 0xf5f2ec, roughness: 0.84 });
     const wallCap = new THREE.MeshStandardMaterial({ color: 0xd6cfc2, roughness: 0.78 });
-    const darkMetal = new THREE.MeshStandardMaterial({ color: 0x262421, roughness: 0.42, metalness: 0.4 });
-    const woodMat = new THREE.MeshStandardMaterial({ color: 0xc29e74, roughness: 0.56 });
+    const darkMetal = new THREE.MeshStandardMaterial({
+      color: 0x262421,
+      roughness: 0.36,
+      metalness: 0.68,
+    });
+    const woodMat = new THREE.MeshStandardMaterial({
+      color: 0xc29e74,
+      map: oakPbr.map,
+      normalMap: oakPbr.normalMap,
+      roughnessMap: oakPbr.roughnessMap,
+      roughness: 0.56,
+    });
     const glassMat = new THREE.MeshPhysicalMaterial({
       color: 0xdbeafe,
       transparent: true,
       opacity: 0.3,
-      roughness: 0.08,
+      roughness: 0.06,
+      metalness: 0.1,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.06,
+      reflectivity: 0.9,
+      ior: 1.45,
     });
-    const roadMat = new THREE.MeshStandardMaterial({ color: 0x3b3d40, roughness: 0.92 });
+    const roadMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: asphaltPbr.map,
+      normalMap: asphaltPbr.normalMap,
+      normalScale: new THREE.Vector2(0.85, 0.85),
+      roughnessMap: asphaltPbr.roughnessMap,
+      roughness: 0.92,
+    });
     const curbMat = new THREE.MeshStandardMaterial({ color: 0xc8c3b8, roughness: 0.85 });
-
-    // ===== 1. EXPANSIVE NEIGHBORHOOD GROUND + OUTER SIDEWALK RING =====
-    const plaza = new THREE.Mesh(new THREE.PlaneGeometry(240, 240), groundMat);
-    plaza.rotation.x = -Math.PI / 2;
-    plaza.receiveShadow = true;
-    scene.add(plaza);
 
     // Inner campus concrete island sitting cleanly inside the ring road
     const campusIsland = new THREE.Mesh(new THREE.BoxGeometry(38.4, 0.08, 33.0), islandMat);
@@ -1397,12 +1896,19 @@ const Office3D = () => {
       scene.add(l);
     });
 
-    // Stylized parked cars inside campus!
-    scene.add(buildParkedCar(0x9b2c2c, 6.2, 10.2, Math.PI));
-    scene.add(buildParkedCar(0x2d3748, 9.0, 10.2, Math.PI));
-    scene.add(buildParkedCar(0xebe6db, 11.8, 10.2, Math.PI));
-    scene.add(buildParkedCar(0x2b2926, -6.2, 10.2, Math.PI));
-    scene.add(buildParkedCar(0x3f6212, -9.0, 10.2, Math.PI));
+    // High-detail parked cars inside campus parking bay (shared realistic automotive builder!)
+    [
+      { kind: 'sedan' as const, color: 0x9b2c2c, x: 6.2 },
+      { kind: 'suv' as const, color: 0x2d3748, x: 9.0 },
+      { kind: 'hatch' as const, color: 0xe6e1d6, x: 11.8 },
+      { kind: 'sedan' as const, color: 0x1e293b, x: -6.2 },
+      { kind: 'suv' as const, color: 0x355c3e, x: -9.0 },
+    ].forEach((pc) => {
+      const built = buildRoadVehicle(pc.kind, pc.color, headMat, tailMat, false);
+      built.group.position.set(pc.x, 0.06, 10.2);
+      built.group.rotation.y = Math.PI;
+      scene.add(built.group);
+    });
 
     // Sage green lawns flanking office inside campus
     const lawnMat = new THREE.MeshStandardMaterial({ color: 0x8ea77f, roughness: 0.92 });
@@ -1622,34 +2128,113 @@ const Office3D = () => {
     parkPathZ.position.set(0, 0.048, -36.5);
     scene.add(parkPathX, parkPathZ);
 
-    // Circular Fountain in North Park
+    // Circular Fountain in North Park w/ REAL-TIME PLANAR REFLECTION + PROCEDURAL HELIX SCULPTURE!
+    const reflectRes = isMobileInit ? 256 : 512;
     const fBase = new THREE.Mesh(
-      new THREE.CylinderGeometry(3.2, 3.4, 0.65, 24),
-      new THREE.MeshStandardMaterial({ color: 0xe7e2d8, roughness: 0.7 })
+      new THREE.CylinderGeometry(3.2, 3.4, 0.65, 28),
+      new THREE.MeshStandardMaterial({ color: 0xe7e2d8, roughness: 0.68 })
     );
     fBase.position.set(0, 0.36, -36.5);
     fBase.castShadow = true;
-    const fWater = new THREE.Mesh(
-      new THREE.CylinderGeometry(2.75, 2.75, 0.58, 24),
-      new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.12, metalness: 0.25 })
+    const fountainReflector = new Reflector(new THREE.CircleGeometry(2.74, 32), {
+      clipBias: 0.003,
+      textureWidth: reflectRes,
+      textureHeight: reflectRes,
+      color: 0x8ecae6,
+      multisample: 0,
+    });
+    fountainReflector.rotation.x = -Math.PI / 2;
+    fountainReflector.position.set(0, 0.68, -36.5);
+    const fWaterFallback = new THREE.Mesh(
+      new THREE.CircleGeometry(2.74, 28),
+      new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.1, metalness: 0.3 })
     );
-    fWater.position.set(0, 0.38, -36.5);
-    const fSpire = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.28, 0.55, 1.8, 12),
-      new THREE.MeshStandardMaterial({ color: 0xd6cfc2, roughness: 0.65 })
-    );
-    fSpire.position.set(0, 1.2, -36.5);
+    fWaterFallback.rotation.x = -Math.PI / 2;
+    fWaterFallback.position.set(0, 0.66, -36.5);
+    const procSculpture = buildProceduralSculpture();
+    procSculpture.position.set(0, 0.68, -36.5);
+    scene.add(fBase, fWaterFallback, fountainReflector, procSculpture);
     const fountainRipple = new THREE.Mesh(
       new THREE.RingGeometry(0.6, 0.82, 24),
       new THREE.MeshBasicMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.7, side: THREE.DoubleSide })
     );
     fountainRipple.rotation.x = -Math.PI / 2;
-    fountainRipple.position.set(0, 0.69, -36.5);
-    scene.add(fBase, fWater, fSpire, fountainRipple);
+    fountainRipple.position.set(0, 0.71, -36.5);
+    scene.add(fountainRipple);
 
-    // Background distant skyline towers (pushed cleanly beyond north park so nothing blocks the road!)
-    const towerMat = new THREE.MeshStandardMaterial({ color: 0xcbd5dc, roughness: 0.45, metalness: 0.22 });
-    const towerSide = new THREE.MeshStandardMaterial({ color: 0xe6e2da, roughness: 0.85 });
+    // ===== GPU INSTANCING (68 Trees + 26 Emissive Bollards + 120 Meadow Tufts = 5 Draw Calls!) =====
+    populateInstancedEnvironment(scene, bollardGlowMat, isMobileInit);
+
+    // ===== REAL-TIME GLSL SDF RAYMARCHING SCULPTURE PLINTH (South-West Entry Plaza!) =====
+    const rayPlinth = new THREE.Mesh(
+      new THREE.CylinderGeometry(1.1, 1.25, 0.9, 24),
+      new THREE.MeshPhysicalMaterial({ color: 0xf4f1eb, roughness: 0.3, clearcoat: 0.6 })
+    );
+    rayPlinth.position.set(-10.5, 0.48, 4.1);
+    rayPlinth.castShadow = true;
+    const raymarchMat = createRaymarchedOrbMaterial(dark, isMobileInit);
+    const raymarchOrb = new THREE.Mesh(new THREE.SphereGeometry(1.15, 28, 22), raymarchMat);
+    raymarchOrb.position.set(-10.5, 2.05, 4.1);
+    scene.add(rayPlinth, raymarchOrb);
+
+    // Procedural Sculpted Ceramic Planters flanking the front entrance steps
+    const epL = buildProceduralPlanter(0xf4f1eb, 0x3f6b58);
+    epL.position.set(-3.1, 0.08, 2.8);
+    const epR = buildProceduralPlanter(0xf4f1eb, 0x3f6b58);
+    epR.position.set(3.1, 0.08, 2.8);
+    scene.add(epL, epR);
+
+    // ===== VOLUMETRIC LIGHTING (God Rays in Lobby + Atmospheric Streetlamp Cones!) =====
+    const sunShaftMat = createVolumetricConeMaterial(0xfff4d4, dark ? 0.04 : 0.14);
+    const sunShaftGroup = new THREE.Group();
+    [
+      [-2.2, 5.2, -1.6],
+      [2.1, 5.2, -2.0],
+      [0.0, 5.6, -10.8],
+    ].forEach(([sx, sy, sz]) => {
+      const cone = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 2.55, 8.8, 20, 1, true), sunShaftMat);
+      cone.position.set(sx, sy - 0.8, sz);
+      cone.rotation.z = 0.24;
+      cone.rotation.x = -0.14;
+      sunShaftGroup.add(cone);
+    });
+    scene.add(sunShaftGroup);
+
+    const lampConeMat = createVolumetricConeMaterial(0xfef08a, dark ? 0.24 : 0.05);
+    const lampConeGroup = new THREE.Group();
+    [
+      [-18.0, 13.8],
+      [18.0, 13.8],
+      [-18.0, -17.8],
+      [18.0, -17.8],
+    ].forEach(([cx, cz]) => {
+      const cone = new THREE.Mesh(new THREE.ConeGeometry(2.6, 4.1, 18, 1, true), lampConeMat);
+      cone.position.set(cx, 2.05, cz);
+      lampConeGroup.add(cone);
+    });
+    scene.add(lampConeGroup);
+
+    // Background skyline towers with realistic curtain-wall glass facades & lit night windows!
+    const glassFacade = createBuildingFacadeTex(701, 'glass');
+    const stoneFacade = createBuildingFacadeTex(702, 'stone');
+    const towerMat = new THREE.MeshStandardMaterial({
+      map: glassFacade.map,
+      roughnessMap: glassFacade.roughnessMap,
+      emissive: 0xffffff,
+      emissiveMap: glassFacade.emissiveMap,
+      emissiveIntensity: dark ? 0.95 : 0.12,
+      metalness: 0.45,
+      roughness: 0.38,
+    });
+    const towerSide = new THREE.MeshStandardMaterial({
+      map: stoneFacade.map,
+      roughnessMap: stoneFacade.roughnessMap,
+      emissive: 0xffffff,
+      emissiveMap: stoneFacade.emissiveMap,
+      emissiveIntensity: dark ? 0.9 : 0.1,
+      metalness: 0.15,
+      roughness: 0.68,
+    });
     [
       { x: -34, z: -48, w: 12, h: 20, d: 10, m: towerMat },
       { x: -16, z: -54, w: 14, h: 15, d: 9, m: towerSide },
@@ -1660,7 +2245,9 @@ const Office3D = () => {
       m.position.set(b.x, b.h / 2, b.z);
       m.castShadow = true;
       m.receiveShadow = true;
-      scene.add(m);
+      const cap = new THREE.Mesh(new THREE.BoxGeometry(b.w + 0.5, 0.55, b.d + 0.5), darkMetal);
+      cap.position.set(b.x, b.h + 0.28, b.z);
+      scene.add(m, cap);
     });
 
     // Open landscaped foreground park strip (low height keeps camera sightline completely clear!)
@@ -1806,41 +2393,92 @@ const Office3D = () => {
     welcomeMat.position.set(0, 0.16, 1.1);
     scene.add(welcomeMat);
 
-    // ===== OPEN-TOP CUTAWAY OFFICE BUILDING (EXACT REFERENCE INTERIOR!) =====
+    // ===== OPEN-TOP CUTAWAY OFFICE BUILDING (PBR OAK, TERRAZZO & PLANAR REFLECTION!) =====
     const floorBase = new THREE.Mesh(
       new THREE.BoxGeometry(28.2, 0.14, 16.8),
       new THREE.MeshStandardMaterial({
-        map: makeFloorTileTex('#f1f0ec', '#e5e3dc', 12, 8, 2),
-        roughness: 0.52,
+        map: terrazzoPbr.map,
+        normalMap: terrazzoPbr.normalMap,
+        normalScale: new THREE.Vector2(0.32, 0.32),
+        roughnessMap: terrazzoPbr.roughnessMap,
+        roughness: 0.45,
       })
     );
     floorBase.position.set(0, 0.07, -6.4);
     floorBase.receiveShadow = true;
     scene.add(floorBase);
 
-    // Pale honey-oak plank floor inside Nishant's Executive Cabin & corridor strip!
+    // Pale honey-oak PBR plank floor inside Nishant's Executive Cabin!
     const execFloor = new THREE.Mesh(
       new THREE.BoxGeometry(10.0, 0.02, 8.2),
       new THREE.MeshStandardMaterial({
-        map: makeFloorTileTex('#e4cca9', '#cfa97c', 8, 6, 1),
-        roughness: 0.48,
+        map: oakPbr.map,
+        normalMap: oakPbr.normalMap,
+        normalScale: new THREE.Vector2(0.42, 0.42),
+        roughnessMap: oakPbr.roughnessMap,
+        roughness: 0.5,
       })
     );
     execFloor.position.set(0, 0.142, -10.5);
     execFloor.receiveShadow = true;
     scene.add(execFloor);
 
-    // Subtle light concrete terrazzo floor inside Reception Lobby
+    // Reception Lobby POLISHED MARBLE FLOOR w/ REAL-TIME PLANAR REFLECTION!
+    const lobbyReflector = new Reflector(new THREE.PlaneGeometry(9.8, 7.6), {
+      clipBias: 0.004,
+      textureWidth: reflectRes,
+      textureHeight: reflectRes,
+      color: 0xe6e4de,
+      multisample: 0,
+    });
+    lobbyReflector.rotation.x = -Math.PI / 2;
+    lobbyReflector.position.set(0, 0.144, -1.8);
+    scene.add(lobbyReflector);
+
+    // Subtle translucent terrazzo glaze layered over reflector so tile seams remain crisp
     const recFloor = new THREE.Mesh(
-      new THREE.BoxGeometry(10.0, 0.02, 7.6),
-      new THREE.MeshStandardMaterial({
-        map: makeFloorTileTex('#f6f5f1', '#e8e5dd', 8, 6, 1),
-        roughness: 0.42,
+      new THREE.BoxGeometry(10.0, 0.012, 7.6),
+      new THREE.MeshPhysicalMaterial({
+        color: 0xf8f6f2,
+        map: terrazzoPbr.map,
+        normalMap: terrazzoPbr.normalMap,
+        normalScale: new THREE.Vector2(0.18, 0.18),
+        roughness: 0.18,
+        clearcoat: 0.85,
+        clearcoatRoughness: 0.12,
+        transparent: true,
+        opacity: 0.72,
       })
     );
-    recFloor.position.set(0, 0.142, -1.8);
+    recFloor.position.set(0, 0.151, -1.8);
     recFloor.receiveShadow = true;
     scene.add(recFloor);
+
+    sceneThemeRefs.current = {
+      scene,
+      renderer,
+      hemi,
+      dir,
+      lobbyLight,
+      groundMat,
+      islandMat,
+      lampMat,
+      headMat,
+      shopWinMat,
+      bollardGlowMat,
+      raymarchMat,
+      sunShaftMat,
+      lampConeMat,
+      sunShaftGroup,
+      lampConeGroup,
+      fountainReflector,
+      lobbyReflector,
+      envRT,
+      skyMat: sky.material,
+      towerMats: [towerMat, towerSide],
+      cloudMat: cloudSystem.material,
+      cabinLight,
+    };
 
     // Low cutaway perimeter walls with warm blonde-oak top caps (signature reference style!)
     const addWall = (x: number, z: number, w: number, d: number, h = 2.0) => {
@@ -1877,10 +2515,10 @@ const Office3D = () => {
     addFramedGlassWall(scene, 5.1, -11.4, 0.09, 5.8, 1.95, glassMat, darkMetal); // Executive | Experience
     addFramedGlassWall(scene, -9.6, -6.3, 8.6, 0.09, 1.85, glassMat, darkMetal); // About | Skills
     addFramedGlassWall(scene, 9.6, -6.3, 8.6, 0.09, 1.85, glassMat, darkMetal); // Projects | Experience
-    // Glass front wall flanking the Executive Cabin oak doorway portal!
+    // Glass front wall flanking the Executive Cabin oak doorway portal + hinged door + doorbell!
     addFramedGlassWall(scene, -3.1, -6.6, 3.6, 0.09, 2.0, glassMat, darkMetal);
     addFramedGlassWall(scene, 3.1, -6.6, 3.6, 0.09, 2.0, glassMat, darkMetal);
-    addOakPortalDoor(scene, 0, -6.6, 'NISHANT CABIN');
+    const founderDoor = addOakPortalDoor(scene, 0, -6.6, 'NISHANT CABIN');
 
     // Crisp rounded-pill floor labels + subtle accent rugs inside every room!
     ROOMS.forEach((r) => {
@@ -2074,64 +2712,245 @@ const Office3D = () => {
     });
     addPalmOrTree(scene, 6.2, -13.2, false);
 
-    // 6. NISHANT'S CABIN (Executive Suite w/ sage rug + oak desk + visitor chairs!)
-    const execDesk = new THREE.Mesh(new THREE.BoxGeometry(3.5, 0.92, 1.25), flutedMat);
-    execDesk.position.set(0, 0.56, -10.8);
-    execDesk.castShadow = true;
-    const execDeskTop = new THREE.Mesh(new THREE.BoxGeometry(3.7, 0.09, 1.38), oakRailMat);
-    execDeskTop.position.set(0, 1.03, -10.8);
-    const execMon = new THREE.Mesh(new THREE.BoxGeometry(1.24, 0.5, 0.06), darkMetal);
-    execMon.position.set(0, 1.4, -10.65);
-    execMon.castShadow = true;
-    const execScr = new THREE.Mesh(
-      new THREE.PlaneGeometry(1.16, 0.44),
-      new THREE.MeshBasicMaterial({ map: makeCodeScreenTex('#fbbf24') })
-    );
-    execScr.position.set(0, 1.4, -10.69);
-    execScr.rotation.y = Math.PI;
-    const execStand = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.2, 0.1), darkMetal);
-    execStand.position.set(0, 1.15, -10.65);
-    const execKb = new THREE.Mesh(
-      new THREE.BoxGeometry(0.46, 0.025, 0.18),
-      new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.45 })
-    );
-    execKb.position.set(0, 1.09, -11.05);
-    const leatherMat = new THREE.MeshStandardMaterial({ color: 0x1e4235, roughness: 0.46 });
-    const execSeat = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.11, 0.64), leatherMat);
-    execSeat.position.set(0, 0.5, -12.1);
-    execSeat.castShadow = true;
-    const execBack = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.86, 0.12), leatherMat);
-    execBack.position.set(0, 0.96, -12.42);
-    execBack.castShadow = true;
-    const execBase = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.28, 0.46, 10), darkMetal);
-    execBase.position.set(0, 0.23, -12.1);
-    // Two sage-green visitor chairs facing Nishant's desk
-    [-0.95, 0.95].forEach((vx) => {
-      const vcMat = new THREE.MeshStandardMaterial({ color: 0x4f775d, roughness: 0.65 });
-      const vs = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.09, 0.54), vcMat);
-      vs.position.set(vx, 0.48, -9.45);
-      vs.castShadow = true;
-      const vb = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.48, 0.09), vcMat);
-      vb.position.set(vx, 0.74, -9.2);
-      const vl = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.2, 0.44, 8), darkMetal);
-      vl.position.set(vx, 0.22, -9.45);
-      scene.add(vs, vb, vl);
+    // 6. NISHANT'S CABIN (Luxury Executive Founder's Suite!)
+    const brassMat = new THREE.MeshStandardMaterial({
+      color: 0xd9a84e,
+      metalness: 0.92,
+      roughness: 0.18,
     });
+    const walnutMat = new THREE.MeshStandardMaterial({
+      color: 0x3f2d21,
+      roughness: 0.44,
+      metalness: 0.08,
+    });
+    const marbleMat = new THREE.MeshPhysicalMaterial({
+      color: 0xf6f3ee,
+      roughness: 0.14,
+      clearcoat: 0.9,
+      clearcoatRoughness: 0.1,
+    });
+    const emeraldLeather = new THREE.MeshPhysicalMaterial({
+      color: 0x1b3d30,
+      roughness: 0.36,
+      clearcoat: 0.25,
+    });
+
+    // Bordered forest-green executive carpet
+    const execRugBorder = new THREE.Mesh(new THREE.BoxGeometry(6.6, 0.016, 4.9), new THREE.MeshStandardMaterial({ color: 0xe6dac5, roughness: 0.92 }));
+    execRugBorder.position.set(0, 0.148, -10.8);
+    const execRugInner = new THREE.Mesh(new THREE.BoxGeometry(6.2, 0.02, 4.5), new THREE.MeshStandardMaterial({ color: 0x264638, roughness: 0.94 }));
+    execRugInner.position.set(0, 0.151, -10.8);
+    scene.add(execRugBorder, execRugInner);
+
+    // Fluted Acoustic Wood Feature Wall + Backlit Halo behind Founder Sign
+    const slatWall = new THREE.Mesh(new THREE.BoxGeometry(8.8, 2.25, 0.14), flutedMat);
+    slatWall.position.set(0, 1.25, -14.48);
+    slatWall.receiveShadow = true;
+    const ledStrip = new THREE.Mesh(
+      new THREE.BoxGeometry(5.85, 1.52, 0.04),
+      new THREE.MeshBasicMaterial({ color: 0xfcd34d })
+    );
+    ledStrip.position.set(0, 1.52, -14.4);
     const founderWall = new THREE.Mesh(
-      new THREE.PlaneGeometry(5.6, 1.35),
+      new THREE.PlaneGeometry(5.6, 1.32),
       new THREE.MeshBasicMaterial({
         map: makeSignTex('NISHANT SHARMA', {
           sub: 'FOUNDER · SOFTWARE DEVELOPMENT ENGINEER',
-          bg: '#1e4235',
-          fg: '#f6f1e6',
-          accent: '#e5c9a1',
+          bg: '#163327',
+          fg: '#f8f3e8',
+          accent: '#d9a84e',
         }),
       })
     );
-    founderWall.position.set(0, 1.55, -14.5);
-    scene.add(execDesk, execDeskTop, execMon, execScr, execStand, execKb, execSeat, execBack, execBase, founderWall);
-    addPalmOrTree(scene, -3.5, -13.4, false);
-    addPalmOrTree(scene, 3.5, -13.4, false);
+    founderWall.position.set(0, 1.52, -14.37);
+    scene.add(slatWall, ledStrip, founderWall);
+
+    // Framed brass-border achievement plaques flanking the main sign
+    [-3.55, 3.55].forEach((px, pi) => {
+      const frame = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.84, 0.06), brassMat);
+      frame.position.set(px, 1.5, -14.38);
+      const art = new THREE.Mesh(
+        new THREE.PlaneGeometry(0.98, 0.7),
+        new THREE.MeshBasicMaterial({
+          map: makeSignTex(pi === 0 ? 'IDEAS 4.0' : 'GEEKATHON', {
+            sub: pi === 0 ? '4,000+ USERS' : '1ST PLACE',
+            bg: '#faf8f4',
+            fg: '#163327',
+            accent: '#b45309',
+            w: 384,
+            h: 240,
+          }),
+        })
+      );
+      art.position.set(px, 1.5, -14.345);
+      scene.add(frame, art);
+    });
+
+    // Executive L-Shaped Fluted Desk + Marble Top + Brass Inlay + Nameplate
+    const execDesk = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.9, 1.25), flutedMat);
+    execDesk.position.set(0, 0.56, -10.8);
+    execDesk.castShadow = true;
+    execDesk.receiveShadow = true;
+    const execDeskTop = new THREE.Mesh(new THREE.BoxGeometry(3.82, 0.09, 1.42), walnutMat);
+    execDeskTop.position.set(0, 1.03, -10.8);
+    execDeskTop.castShadow = true;
+    const execBrassTrim = new THREE.Mesh(new THREE.BoxGeometry(3.84, 0.035, 0.04), brassMat);
+    execBrassTrim.position.set(0, 1.03, -10.08);
+    // Side L-return wing for laptop/workspace
+    const execWing = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.86, 1.65), flutedMat);
+    execWing.position.set(-1.38, 0.54, -12.0);
+    execWing.castShadow = true;
+    const execWingTop = new THREE.Mesh(new THREE.BoxGeometry(1.02, 0.08, 1.72), walnutMat);
+    execWingTop.position.set(-1.38, 0.99, -12.0);
+    // Brass executive nameplate facing visitors
+    const namePlate = new THREE.Mesh(
+      new THREE.BoxGeometry(0.86, 0.22, 0.08),
+      brassMat
+    );
+    namePlate.position.set(1.15, 1.18, -10.22);
+    namePlate.rotation.x = -0.25;
+    const nameFace = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.8, 0.17),
+      new THREE.MeshBasicMaterial({
+        map: makeSignTex('N. SHARMA', { bg: '#163327', fg: '#f8e6b8', w: 320, h: 68 }),
+      })
+    );
+    nameFace.position.set(1.15, 1.185, -10.17);
+    nameFace.rotation.x = -0.25;
+
+    // Dual Monitors (Ultrawide main + angled vertical code monitor) + Mechanical KB + Desk Mat + Laptop + Lamp
+    const deskMat = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.015, 0.56), new THREE.MeshStandardMaterial({ color: 0x1c1917, roughness: 0.88 }));
+    deskMat.position.set(0.08, 1.082, -11.02);
+    const execMon = new THREE.Mesh(new THREE.BoxGeometry(1.36, 0.52, 0.055), darkMetal);
+    execMon.position.set(-0.08, 1.44, -10.64);
+    execMon.castShadow = true;
+    const execScr = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.28, 0.45),
+      new THREE.MeshBasicMaterial({ map: makeCodeScreenTex('#fbbf24') })
+    );
+    execScr.position.set(-0.08, 1.44, -10.675);
+    execScr.rotation.y = Math.PI;
+    const execStand = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.26, 0.09), darkMetal);
+    execStand.position.set(-0.08, 1.18, -10.64);
+    // Vertical secondary coding monitor angled toward Nishant
+    const vMon = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.72, 0.05), darkMetal);
+    vMon.position.set(0.86, 1.48, -10.74);
+    vMon.rotation.y = -0.42;
+    const vScr = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.4, 0.65),
+      new THREE.MeshBasicMaterial({ map: makeCodeScreenTex('#34d399') })
+    );
+    vScr.position.set(0.84, 1.48, -10.77);
+    vScr.rotation.y = Math.PI - 0.42;
+    const execKb = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.024, 0.17), new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.45 }));
+    execKb.position.set(0.05, 1.095, -11.05);
+    // Open aluminum laptop on side return wing
+    const lapBase = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.025, 0.42), new THREE.MeshStandardMaterial({ color: 0xd4d4d8, metalness: 0.85, roughness: 0.24 }));
+    lapBase.position.set(-1.38, 1.045, -11.95);
+    const lapLid = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.36, 0.025), new THREE.MeshStandardMaterial({ color: 0xd4d4d8, metalness: 0.85, roughness: 0.24 }));
+    lapLid.position.set(-1.38, 1.21, -12.16);
+    lapLid.rotation.x = -0.22;
+    // Steaming ceramic coffee mug + brass desk lamp
+    const mug = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.05, 0.12, 12), marbleMat);
+    mug.position.set(0.58, 1.135, -11.1);
+    const dLampPole = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.03, 0.48, 8), brassMat);
+    dLampPole.position.set(-1.38, 1.31, -10.65);
+    const dLampShade = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.16, 12), brassMat);
+    dLampShade.position.set(-1.38, 1.56, -10.65);
+    const dLampGlow = createGlowSprite(0xffea99, 0.9, 0.45);
+    dLampGlow.position.set(-1.38, 1.48, -10.65);
+
+    // High-back executive leather chair w/ headrest & armrests
+    const execSeat = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.12, 0.66), emeraldLeather);
+    execSeat.position.set(0, 0.5, -12.1);
+    execSeat.castShadow = true;
+    const execBack = new THREE.Mesh(new THREE.BoxGeometry(0.74, 0.88, 0.13), emeraldLeather);
+    execBack.position.set(0, 0.96, -12.42);
+    execBack.castShadow = true;
+    const execHeadrest = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.22, 0.14), emeraldLeather);
+    execHeadrest.position.set(0, 1.48, -12.42);
+    [-0.4, 0.4].forEach((ax) => {
+      const arm = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.06, 0.48), walnutMat);
+      arm.position.set(ax, 0.78, -12.1);
+      scene.add(arm);
+    });
+    const execBase = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.3, 0.46, 12), brassMat);
+    execBase.position.set(0, 0.23, -12.1);
+
+    // Two sleek emerald visitor chairs w/ brass legs facing desk
+    [-0.95, 0.95].forEach((vx) => {
+      const vs = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.1, 0.56), emeraldLeather);
+      vs.position.set(vx, 0.48, -9.45);
+      vs.castShadow = true;
+      const vb = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.5, 0.09), emeraldLeather);
+      vb.position.set(vx, 0.74, -9.18);
+      const vl = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.22, 0.44, 10), brassMat);
+      vl.position.set(vx, 0.22, -9.45);
+      scene.add(vs, vb, vl);
+    });
+
+    // Left-flank Executive Credenza Sideboard w/ Trophy & Books
+    const credenza = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.82, 2.8), walnutMat);
+    credenza.position.set(-4.15, 0.54, -10.8);
+    credenza.castShadow = true;
+    const credTop = new THREE.Mesh(new THREE.BoxGeometry(0.74, 0.06, 2.88), marbleMat);
+    credTop.position.set(-4.15, 0.96, -10.8);
+    const execTrophy = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.09, 0.42, 10), brassMat);
+    execTrophy.position.set(-4.15, 1.19, -11.45);
+    const credPlant = buildProceduralPlanter(0xf6f3ee, 0x3f6b58);
+    credPlant.scale.set(0.65, 0.65, 0.65);
+    credPlant.position.set(-4.15, 0.98, -9.9);
+    scene.add(credenza, credTop, execTrophy, credPlant);
+
+    // Right-flank Guest Lounge Loveseat + Marble Coffee Table + Designer Arc Floor Lamp
+    const execSofa = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.42, 2.2), emeraldLeather);
+    execSofa.position.set(4.05, 0.36, -10.1);
+    execSofa.castShadow = true;
+    const execSofaBack = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.78, 2.2), emeraldLeather);
+    execSofaBack.position.set(4.42, 0.62, -10.1);
+    const execCoffee = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.56, 0.06, 20), marbleMat);
+    execCoffee.position.set(2.85, 0.46, -10.1);
+    execCoffee.castShadow = true;
+    const execCoffeeLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.24, 0.42, 10), brassMat);
+    execCoffeeLeg.position.set(2.85, 0.25, -10.1);
+    // Tall designer brass floor lamp w/ warm halo in back-right corner
+    const fLampPole = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.045, 2.3, 10), brassMat);
+    fLampPole.position.set(3.9, 1.25, -13.3);
+    const fLampShade = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.34, 0.38, 16), new THREE.MeshStandardMaterial({ color: 0xfef3c7, emissive: 0xfbbf24, emissiveIntensity: 0.75, roughness: 0.4 }));
+    fLampShade.position.set(3.9, 2.38, -13.3);
+    const fLampHalo = createGlowSprite(0xffe8a3, 1.8, 0.42);
+    fLampHalo.position.set(3.9, 2.38, -13.3);
+    scene.add(execSofa, execSofaBack, execCoffee, execCoffeeLeg, fLampPole, fLampShade, fLampHalo);
+
+    scene.add(
+      execDesk,
+      execDeskTop,
+      execBrassTrim,
+      execWing,
+      execWingTop,
+      namePlate,
+      nameFace,
+      deskMat,
+      execMon,
+      execScr,
+      execStand,
+      vMon,
+      vScr,
+      execKb,
+      lapBase,
+      lapLid,
+      mug,
+      dLampPole,
+      dLampShade,
+      dLampGlow,
+      execSeat,
+      execBack,
+      execHeadrest,
+      execBase
+    );
+    const fPlantL = buildProceduralPlanter(0xf4f1eb, 0x3b6350);
+    fPlantL.position.set(-3.8, 0.14, -13.5);
+    scene.add(fPlantL);
 
     // ===== CHARACTERS (EXACT REFERENCE PALETTE & BADGES!) =====
     const player = buildChar(0x3b82f6, 0x1e293b, {
@@ -2158,6 +2977,7 @@ const Office3D = () => {
     const recHome = new THREE.Vector3(0, 0, -3.55);
     const receptionist = buildChar(0x1c1917, 0x1f2937, {
       bun: true,
+      blazer: true,
       baseY: 0.08,
       label: 'RECEPTIONIST',
       labelBg: 'rgba(255,255,255,0.96)',
@@ -2168,6 +2988,8 @@ const Office3D = () => {
     scene.add(receptionist.group);
 
     const founder = buildChar(0x1e293b, 0x0f172a, {
+      blazer: true,
+      glasses: true,
       seated: true,
       baseY: -0.14,
       label: 'NISHANT · SDE',
@@ -2215,6 +3037,7 @@ const Office3D = () => {
         const pt = hits[0].point;
         const tx = THREE.MathUtils.clamp(pt.x, -12.5, 12.5);
         const tz = THREE.MathUtils.clamp(pt.z, -12.0, 14.0);
+        playerSeatedRef.current = { seated: false, walkingToSeat: false, seatTimer: 0, pendingPanel: null };
         targetPointRef.current = new THREE.Vector3(tx, 0, tz);
         clickRing.position.set(tx, 0.16, tz);
         ringAge = 0;
@@ -2252,6 +3075,7 @@ const Office3D = () => {
     let clock = 0;
     let last = performance.now();
     let gateAngle = 0;
+    let doorAngle = 0;
     let gateChimed = false;
     let recChimed = false;
 
@@ -2294,11 +3118,20 @@ const Office3D = () => {
         });
       });
 
-      // Gentle park fountain ripple animation & server rack LED heartbeat
+      // Gentle park fountain ripple, server LED heartbeat, raymarching & volumetric shaders!
       const fp = (clock * 0.55) % 1;
       fountainRipple.scale.set(1 + fp * 2.5, 1 + fp * 2.5, 1);
       (fountainRipple.material as THREE.MeshBasicMaterial).opacity = (1 - fp) * 0.68;
       serverLedMat.color.setHex(Math.sin(clock * 6) > 0 ? 0x10b981 : 0x34d399);
+      raymarchMat.uniforms.uTime.value = clock;
+      sunShaftMat.uniforms.uTime.value = clock;
+      lampConeMat.uniforms.uTime.value = clock;
+      procSculpture.rotation.y = clock * 0.16;
+
+      // Drift atmospheric clouds lazily across sky dome
+      cloudSystem.clouds.forEach((c) => {
+        c.group.position.x = ((c.baseX + clock * c.speed + 95) % 190) - 95;
+      });
 
       // Ambient strolling visitor outside
       const awX = Math.sin(clock * 0.28) * 6.5;
@@ -2370,52 +3203,82 @@ const Office3D = () => {
 
         if (escort.guidePath.length === 0 && escort.playerPath.length === 0) {
           escort.active = false;
-          setIsWalking(false);
-          if (escort.room) {
-            const arrived = escort.room;
-            receptionist.group.lookAt(pos.x, receptionist.group.position.y, pos.z);
-            player.group.lookAt(
-              receptionist.group.position.x,
-              player.group.position.y,
-              receptionist.group.position.z
-            );
+          if (playerSeatedRef.current.walkingToSeat) {
+            // Reached the visitor chair! Sit down comfortably facing Nishant, THEN open Contact drawer!
+            playerSeatedRef.current.walkingToSeat = false;
+            playerSeatedRef.current.seated = true;
+            playerSeatedRef.current.seatTimer = 0.95;
+            pos.set(0.95, 0, -9.45);
+            setIsWalking(false);
             setVisitBanner({
-              kicker: arrived.id === 'reception' ? 'WELCOME' : 'YOUR VISIT',
-              title: arrived.id === 'reception' ? 'Welcome to the office' : arrived.name,
-              sub:
-                arrived.id === 'reception'
-                  ? 'How can I help you today?'
-                  : arrived.id === 'contact'
-                    ? 'Knocking on Nishant’s Cabin…'
-                    : 'Please step inside.',
+              kicker: 'YOUR VISIT',
+              title: "Nishant's Cabin",
+              sub: 'Taking a seat with Nishant…',
+            });
+          } else if (escort.room?.id === 'contact') {
+            // Stop outside closed door & press the illuminated doorbell first!
+            const fd = founderDoorRef.current;
+            fd.stage = 'ringing';
+            fd.timer = 1.25;
+            fd.bellAge = 0;
+            fd.pendingRoom = escort.room;
+            fd.pendingReturn = escort.returnPath.map((pt) => pt.clone());
+            receptionist.group.lookAt(1.34, receptionist.group.position.y, -6.44);
+            setVisitBanner({
+              kicker: 'YOUR VISIT',
+              title: "Nishant's Cabin",
+              sub: 'Ringing the doorbell…',
             });
             setToastMsg(null);
             if (soundOnRef.current) {
-              playTone(659.25, 0.14, 0.04, 0);
-              playTone(880, 0.22, 0.04, 0.11);
+              playDoorbell();
             }
-            if (arrived.id === 'reception') {
-              setShowReceptionMenu(true);
-            } else {
-              // Pause gracefully at the doorway, then receptionist walks back to her desk!
-              if (escort.returnPath.length > 0) {
-                recReturnRef.current = {
-                  active: true,
-                  waitTimer: arrived.id === 'contact' ? 1.25 : 0.95,
-                  path: escort.returnPath.map((pt) => pt.clone()),
-                };
+          } else {
+            setIsWalking(false);
+            if (escort.room) {
+              const arrived = escort.room;
+              receptionist.group.lookAt(pos.x, receptionist.group.position.y, pos.z);
+              player.group.lookAt(
+                receptionist.group.position.x,
+                player.group.position.y,
+                receptionist.group.position.z
+              );
+              setVisitBanner({
+                kicker: arrived.id === 'reception' ? 'WELCOME' : 'YOUR VISIT',
+                title: arrived.id === 'reception' ? 'Welcome to the office' : arrived.name,
+                sub:
+                  arrived.id === 'reception'
+                    ? 'How can I help you today?'
+                    : 'Please step inside.',
+              });
+              setToastMsg(null);
+              if (soundOnRef.current) {
+                playTone(659.25, 0.14, 0.04, 0);
+                playTone(880, 0.22, 0.04, 0.11);
               }
-              if (arrived.panel) {
-                if (drawerTimerRef.current !== null) window.clearTimeout(drawerTimerRef.current);
-                drawerTimerRef.current = window.setTimeout(() => {
-                  setVisitBanner({
-                    kicker: 'YOUR VISIT',
-                    title: arrived.name,
-                    sub: 'Please step inside.',
-                  });
-                  setDrawerPanel(arrived.panel);
-                  drawerTimerRef.current = null;
-                }, arrived.id === 'contact' ? 680 : 380);
+              if (arrived.id === 'reception') {
+                setShowReceptionMenu(true);
+              } else {
+                // Pause gracefully at the doorway, then receptionist walks back to her desk!
+                if (escort.returnPath.length > 0) {
+                  recReturnRef.current = {
+                    active: true,
+                    waitTimer: 0.95,
+                    path: escort.returnPath.map((pt) => pt.clone()),
+                  };
+                }
+                if (arrived.panel) {
+                  if (drawerTimerRef.current !== null) window.clearTimeout(drawerTimerRef.current);
+                  drawerTimerRef.current = window.setTimeout(() => {
+                    setVisitBanner({
+                      kicker: 'YOUR VISIT',
+                      title: arrived.name,
+                      sub: 'Please step inside.',
+                    });
+                    setDrawerPanel(arrived.panel);
+                    drawerTimerRef.current = null;
+                  }, 380);
+                }
               }
             }
           }
@@ -2430,6 +3293,7 @@ const Office3D = () => {
         if (k['d'] || k['arrowright']) mx += 1;
 
         if (mx !== 0 || mz !== 0) {
+          playerSeatedRef.current = { seated: false, walkingToSeat: false, seatTimer: 0, pendingPanel: null };
           const l = Math.hypot(mx, mz);
           const vx = (mx / l) * 5.6 * dt;
           const vz = (mz / l) * 5.6 * dt;
@@ -2458,6 +3322,76 @@ const Office3D = () => {
             targetPointRef.current = null;
           }
         }
+      }
+
+      // Founder Cabin Hinged Door + Doorbell Ring Pulse Animation!
+      const fd = founderDoorRef.current;
+      if (fd.bellAge < 1.1) {
+        fd.bellAge += dt;
+        const bp = fd.bellAge / 1.1;
+        founderDoor.bellPulse.scale.set(1 + bp * 3.8, 1 + bp * 3.8, 1);
+        (founderDoor.bellPulse.material as THREE.MeshBasicMaterial).opacity = (1 - bp) * 0.9;
+        founderDoor.bellLedMat.color.setHex(0x34d399);
+        founderDoor.bellLedMat.emissive.setHex(0x10b981);
+        founderDoor.bellLedMat.emissiveIntensity = 2.2;
+      } else {
+        (founderDoor.bellPulse.material as THREE.MeshBasicMaterial).opacity = 0;
+        founderDoor.bellLedMat.color.setHex(fd.stage === 'open' ? 0x34d399 : 0xfbbf24);
+        founderDoor.bellLedMat.emissive.setHex(fd.stage === 'open' ? 0x10b981 : 0xf59e0b);
+        founderDoor.bellLedMat.emissiveIntensity = fd.stage === 'open' ? 1.4 : 0.8;
+      }
+
+      if (fd.stage === 'ringing') {
+        // Receptionist reaches right arm out to press the doorbell button!
+        receptionist.rightArm.rotation.x = THREE.MathUtils.lerp(receptionist.rightArm.rotation.x, -1.35, Math.min(1, dt * 10));
+        fd.timer -= dt;
+        if (fd.timer <= 0) {
+          fd.stage = 'open';
+          setVisitBanner({
+            kicker: 'YOUR VISIT',
+            title: "Nishant's Cabin",
+            sub: 'Please step inside.',
+          });
+          // Now step cleanly inside through the freshly opened door straight to the visitor chair!
+          const pending = fd.pendingRoom;
+          if (pending) {
+            playerSeatedRef.current = {
+              seated: false,
+              walkingToSeat: true,
+              seatTimer: 0,
+              pendingPanel: pending.panel,
+            };
+            escortRef.current = {
+              active: true,
+              room: null,
+              guidePath: [new THREE.Vector3(-1.15, 0, -5.8)],
+              playerPath: [
+                new THREE.Vector3(0, 0, -6.6),
+                new THREE.Vector3(0.95, 0, -8.35),
+                new THREE.Vector3(0.95, 0, -9.45),
+              ],
+              returnPath: [],
+            };
+            recReturnRef.current = {
+              active: true,
+              waitTimer: 1.5,
+              path: fd.pendingReturn.map((pt) => pt.clone()),
+            };
+          }
+          fd.pendingRoom = null;
+        }
+      }
+
+      // Auto-open hinged door when walking close manually OR during open stage; softly close after!
+      const manualNearDoor = Math.abs(pos.x) < 1.9 && pos.z < -5.2 && pos.z > -9.2;
+      const shouldDoorOpen = fd.stage === 'open' || manualNearDoor;
+      const targetDoor = shouldDoorOpen ? 1.45 : 0;
+      doorAngle += (targetDoor - doorAngle) * Math.min(1, dt * 4.2);
+      founderDoor.doorPivot.rotation.y = doorAngle;
+
+      // Once receptionist finishes walking back & visitor steps clear of the doorway, close politely
+      if (fd.stage === 'open' && !recReturnRef.current.active && !manualNearDoor) {
+        fd.stage = 'idle';
       }
 
       // Independent return-to-desk walk after dropping off the visitor!
@@ -2497,8 +3431,34 @@ const Office3D = () => {
         }
       }
 
-      player.group.position.set(pos.x, player.group.position.y, pos.z);
-      animWalk(player, pMove, clock);
+      // Visitor sits comfortably in Nishant's visitor chair facing him, THEN Contact page opens!
+      const seatState = playerSeatedRef.current;
+      if (seatState.seated) {
+        player.group.position.x = THREE.MathUtils.lerp(player.group.position.x, 0.95, Math.min(1, dt * 8));
+        player.group.position.z = THREE.MathUtils.lerp(player.group.position.z, -9.45, Math.min(1, dt * 8));
+        player.group.position.y = THREE.MathUtils.lerp(player.group.position.y, -0.14, Math.min(1, dt * 9));
+        player.group.rotation.y = lerpAngle(player.group.rotation.y, Math.PI, Math.min(1, dt * 10));
+        player.leftLeg.rotation.x = THREE.MathUtils.lerp(player.leftLeg.rotation.x, -Math.PI / 2.15, Math.min(1, dt * 10));
+        player.rightLeg.rotation.x = THREE.MathUtils.lerp(player.rightLeg.rotation.x, -Math.PI / 2.15, Math.min(1, dt * 10));
+        player.leftArm.rotation.x = THREE.MathUtils.lerp(player.leftArm.rotation.x, -0.58, Math.min(1, dt * 10));
+        player.rightArm.rotation.x = THREE.MathUtils.lerp(player.rightArm.rotation.x, -0.58, Math.min(1, dt * 10));
+        if (seatState.pendingPanel) {
+          seatState.seatTimer -= dt;
+          if (seatState.seatTimer <= 0) {
+            const p = seatState.pendingPanel;
+            seatState.pendingPanel = null;
+            setVisitBanner({
+              kicker: 'YOUR VISIT',
+              title: "Nishant's Cabin",
+              sub: 'Seated with Nishant Sharma',
+            });
+            setDrawerPanel(p);
+          }
+        }
+      } else {
+        player.group.position.set(pos.x, player.group.position.y, pos.z);
+        animWalk(player, pMove, clock);
+      }
       animWalk(receptionist, gMove, clock);
 
       // Security Gate Proximity
@@ -2514,7 +3474,7 @@ const Office3D = () => {
         gateChimed = true;
         setToastMsg({
           who: 'Security Guard',
-          text: 'Welcome! Gate khol diya hai — seedha Reception par chale jaiye.',
+          text: 'Welcome! The gate is open — please head straight to Reception.',
           tone: 'green',
         });
         if (soundOnRef.current) {
@@ -2581,7 +3541,10 @@ const Office3D = () => {
       window.removeEventListener('resize', onResize);
       renderer.domElement.removeEventListener('click', onPointerClick);
       scene.traverse((obj) => {
-        if (obj instanceof THREE.Mesh) {
+        if (obj instanceof Reflector) {
+          obj.dispose();
+          obj.geometry.dispose();
+        } else if (obj instanceof THREE.Mesh) {
           obj.geometry.dispose();
           const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
           mats.forEach((m) => {
@@ -2593,6 +3556,14 @@ const Office3D = () => {
           obj.material.dispose();
         }
       });
+      meadowPbr.dispose();
+      asphaltPbr.dispose();
+      oakPbr.dispose();
+      terrazzoPbr.dispose();
+      glassFacade.dispose();
+      stoneFacade.dispose();
+      sceneThemeRefs.current?.envRT.dispose();
+      sceneThemeRefs.current = null;
       renderer.dispose();
       if (renderer.domElement.parentNode === container) container.removeChild(renderer.domElement);
     };
@@ -2623,18 +3594,13 @@ const Office3D = () => {
       active: true,
     };
 
-    // Route through the open central corridor (z = -6.0) so no one ever clips through glass dividers!
+    // Route through open hallway; for Founder's Cabin stop OUTSIDE the closed door to ring the bell!
     const isSideRoom = room.id === 'about' || room.id === 'projects' || room.id === 'skills' || room.id === 'experience';
     const guidePath =
       room.id === 'reception'
         ? [new THREE.Vector3(0, 0, -5.6), new THREE.Vector3(room.guidePos[0], 0, room.guidePos[1])]
         : room.id === 'contact'
-          ? [
-              new THREE.Vector3(0, 0, -5.4),
-              new THREE.Vector3(0, 0, -6.6),
-              new THREE.Vector3(0, 0, -7.8),
-              new THREE.Vector3(room.guidePos[0], 0, room.guidePos[1]),
-            ]
+          ? [new THREE.Vector3(0, 0, -5.3), new THREE.Vector3(0.88, 0, -5.68)]
           : isSideRoom
             ? [
                 new THREE.Vector3(0, 0, -6.0),
@@ -2649,11 +3615,7 @@ const Office3D = () => {
       room.id === 'reception'
         ? [new THREE.Vector3(0, 0, -4.8), new THREE.Vector3(room.playerPos[0], 0, room.playerPos[1])]
         : room.id === 'contact'
-          ? [
-              new THREE.Vector3(0, 0, -4.8),
-              new THREE.Vector3(0, 0, -6.6),
-              new THREE.Vector3(room.playerPos[0], 0, room.playerPos[1]),
-            ]
+          ? [new THREE.Vector3(0, 0, -4.75), new THREE.Vector3(0.0, 0, -5.2)]
           : isSideRoom
             ? [
                 new THREE.Vector3(0, 0, -5.2),
@@ -2670,18 +3632,15 @@ const Office3D = () => {
       room.id === 'reception'
         ? []
         : room.id === 'contact'
-          ? [
-              new THREE.Vector3(0, 0, -7.8),
-              new THREE.Vector3(0, 0, -6.6),
-              new THREE.Vector3(0, 0, -5.2),
-              new THREE.Vector3(0, 0, -3.55),
-            ]
+          ? [new THREE.Vector3(0, 0, -5.2), new THREE.Vector3(0, 0, -3.55)]
           : [
               new THREE.Vector3(room.guidePos[0] * 0.92, 0, -6.0),
               new THREE.Vector3(0, 0, -6.0),
               new THREE.Vector3(0, 0, -3.55),
             ];
 
+    founderDoorRef.current = { stage: 'idle', timer: 0, bellAge: 99, pendingRoom: null, pendingReturn: [] };
+    playerSeatedRef.current = { seated: false, walkingToSeat: false, seatTimer: 0, pendingPanel: null };
     recReturnRef.current = { active: false, waitTimer: 0, path: [] };
     escortRef.current = {
       active: true,
@@ -2698,10 +3657,34 @@ const Office3D = () => {
   };
 
   const skipWalk = () => {
-    const active = escortRef.current.room;
-    const retPath = escortRef.current.returnPath.map((pt) => pt.clone());
+    const active = escortRef.current.room ?? founderDoorRef.current.pendingRoom;
+    const isContactSkip = active?.id === 'contact' || playerSeatedRef.current.walkingToSeat;
+    const retPath =
+      escortRef.current.returnPath.length > 0
+        ? escortRef.current.returnPath.map((pt) => pt.clone())
+        : founderDoorRef.current.pendingReturn.map((pt) => pt.clone());
     escortRef.current = { active: false, room: null, guidePath: [], playerPath: [], returnPath: [] };
+    founderDoorRef.current = {
+      stage: isContactSkip ? 'open' : 'idle',
+      timer: 0,
+      bellAge: 99,
+      pendingRoom: null,
+      pendingReturn: [],
+    };
     setIsWalking(false);
+    if (isContactSkip) {
+      playerPosRef.current.set(0.95, 0, -9.45);
+      playerSeatedRef.current = { seated: true, walkingToSeat: false, seatTimer: 0.35, pendingPanel: 'contact' };
+      setVisitBanner({
+        kicker: 'YOUR VISIT',
+        title: "Nishant's Cabin",
+        sub: 'Taking a seat with Nishant…',
+      });
+      if (retPath.length > 0) {
+        recReturnRef.current = { active: true, waitTimer: 0.4, path: retPath };
+      }
+      return;
+    }
     if (active) {
       playerPosRef.current.set(active.playerPos[0], 0, active.playerPos[1]);
       setVisitBanner({
@@ -2713,7 +3696,6 @@ const Office3D = () => {
         recReturnRef.current = { active: false, waitTimer: 0, path: [] };
         setShowReceptionMenu(true);
       } else {
-        // Send receptionist politely back to her desk after skip too!
         if (retPath.length > 0) {
           recReturnRef.current = { active: true, waitTimer: 0.4, path: retPath };
         }
@@ -2737,6 +3719,7 @@ const Office3D = () => {
 
   const resetOverview = () => {
     escortRef.current = { active: false, room: null, guidePath: [], playerPath: [], returnPath: [] };
+    playerSeatedRef.current = { seated: false, walkingToSeat: false, seatTimer: 0, pendingPanel: null };
     recReturnRef.current = { active: true, waitTimer: 0, path: [new THREE.Vector3(0, 0, -6.0), new THREE.Vector3(0, 0, -3.55)] };
     setIsWalking(false);
     setShowReceptionMenu(false);
@@ -2879,6 +3862,17 @@ const Office3D = () => {
       <div className="fixed top-3 right-12 sm:top-4 sm:right-20 z-30 flex items-center gap-1.5 sm:gap-2">
         <button
           type="button"
+          onClick={() => setShowFxPanel((s) => !s)}
+          aria-label="Graphics pipeline inspector"
+          title="WebGL2 Graphics Pipeline"
+          className={`theme-pill w-8 h-8 sm:w-9 sm:h-9 rounded-full flex items-center justify-center shadow-md transition-colors ${
+            showFxPanel ? 'text-amber-600 dark:text-amber-400' : 'text-ink-secondary hover:text-ink'
+          }`}
+        >
+          <Sparkles className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+        </button>
+        <button
+          type="button"
           onClick={() => setSoundOn((s) => !s)}
           aria-label={soundOn ? 'Mute sound' : 'Unmute sound'}
           className="theme-pill w-8 h-8 sm:w-9 sm:h-9 rounded-full flex items-center justify-center text-ink-secondary hover:text-ink shadow-md"
@@ -2911,6 +3905,69 @@ const Office3D = () => {
           <span className="hidden sm:inline">Classic</span>
         </Link>
       </div>
+
+      {/* Minimal Collapsible WebGL2 Graphics Pipeline Inspector */}
+      <AnimatePresence>
+        {showFxPanel && (
+          <motion.div
+            initial={{ opacity: 0, y: -8, scale: 0.96 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -8, scale: 0.96 }}
+            transition={{ duration: 0.18 }}
+            className="fixed top-14 right-3 sm:top-16 sm:right-20 z-30 w-64 rounded-2xl border border-[var(--surface-border-strong)] bg-[var(--surface-card-solid)]/95 backdrop-blur-xl p-4 shadow-2xl space-y-2.5"
+          >
+            <div className="flex items-center justify-between">
+              <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-ink-faint">
+                Render Pipeline
+              </p>
+              <span className="font-mono text-[9px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
+                WebGL2 · Live
+              </span>
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {[
+                'Procedural',
+                'Displacement',
+                'PBR Maps',
+                'Soft Shadows',
+                'IBL PMREM',
+                'Raymarch SDF',
+                'Instancing',
+                'Emissive',
+              ].map((tag) => (
+                <span
+                  key={tag}
+                  className="theme-chip px-2 py-0.5 rounded-full font-mono text-[9px]"
+                >
+                  {tag}
+                </span>
+              ))}
+            </div>
+            <div className="pt-2 border-t border-[var(--surface-border)] space-y-1.5 text-[11px]">
+              <button
+                type="button"
+                onClick={() => setVolumetricOn((v) => !v)}
+                className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg hover:bg-[var(--surface-chip)] text-ink"
+              >
+                <span>Volumetric Light Shafts</span>
+                <span className={`font-mono text-[10px] ${volumetricOn ? 'text-emerald-600' : 'text-ink-faint'}`}>
+                  {volumetricOn ? 'ON' : 'OFF'}
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setReflectOn((v) => !v)}
+                className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg hover:bg-[var(--surface-chip)] text-ink"
+              >
+                <span>Planar Reflections</span>
+                <span className={`font-mono text-[10px] ${reflectOn ? 'text-emerald-600' : 'text-ink-faint'}`}>
+                  {reflectOn ? 'ON' : 'OFF'}
+                </span>
+              </button>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* ===== COMPACT BOTTOM-RIGHT CONTEXTUAL ROOM CARD (KEEPS VIEW OPEN!) ===== */}
       <AnimatePresence mode="wait">
