@@ -70,6 +70,12 @@ const PageBackground = () => {
       {/* Architectural Hairline Grid */}
       <div className="absolute inset-0 bg-grid-pattern mask-radial-fade opacity-95" />
 
+      {/* Subtle 3D Perspective Horizon Floor (desktop GPU transform) */}
+      <div
+        aria-hidden="true"
+        className="hidden md:block absolute -bottom-10 inset-x-[-18%] h-[44vh] horizon-grid-3d opacity-85"
+      />
+
       {/* Gliding Light Beams (GPU transform only) */}
       <div className="hidden sm:block absolute top-[22%] left-0 h-px w-[32vw] animate-beam-x bg-gradient-to-r from-transparent via-amber-500/45 to-transparent" />
       <div

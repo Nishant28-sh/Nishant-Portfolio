@@ -4,6 +4,7 @@ import { BrowserRouter, Route, Routes } from 'react-router-dom';
 import { ThemeProvider, useTheme } from '@/components/ThemeProvider';
 import ThemePullCord from '@/components/ThemePullCord';
 
+const Office3D = lazy(() => import('./pages/Office3D'));
 const Index = lazy(() => import('./pages/Index'));
 const Resume = lazy(() => import('./pages/Resume'));
 const NotFound = lazy(() => import('./pages/NotFound'));
@@ -28,7 +29,9 @@ const AppShell = () => {
       <BrowserRouter>
         <Suspense fallback={<RouteFallback />}>
           <Routes>
-            <Route path="/" element={<Index />} />
+            <Route path="/" element={<Office3D />} />
+            <Route path="/office" element={<Office3D />} />
+            <Route path="/classic" element={<Index />} />
             <Route path="/resume" element={<Resume />} />
             {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
             <Route path="*" element={<NotFound />} />

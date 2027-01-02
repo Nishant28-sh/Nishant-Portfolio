@@ -141,6 +141,14 @@ const Header = ({ onOpenCommand }: HeaderProps) => {
 
         {/* Right Actions */}
         <div className="flex items-center gap-2">
+          <Link
+            to="/"
+            className="theme-pill hidden sm:inline-flex items-center gap-1.5 px-3 py-2 rounded-full text-ink-secondary hover:text-[var(--brand-text)] transition-all text-xs font-mono"
+            title="Enter 3D Office"
+          >
+            3D Office
+          </Link>
+
           <button
             type="button"
             onClick={onOpenCommand}

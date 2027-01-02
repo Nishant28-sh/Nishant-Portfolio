@@ -19,6 +19,7 @@ import { projects, type ProjectCategory, type ProjectItem } from '@/data/portfol
 import LazyImage from './LazyImage';
 import SpotlightCard from './SpotlightCard';
 import { AnimatedCounter, Magnetic, ScrollRule, STUDIO_EASE } from './MotionPrimitives';
+import Tilt3D, { DepthLayer } from './Tilt3D';
 
 const ProjectModal = lazy(() => import('./ProjectModal'));
 
@@ -205,77 +206,84 @@ const Projects = () => {
                     >
                       {isFlagship ? (
                         <div className="lg:col-span-6 p-4 sm:p-5 lg:pr-2 flex flex-col">
+                          <Tilt3D maxTilt={6} perspective={1100} className="flex-1 flex flex-col">
+                            <button
+                              type="button"
+                              onClick={() => openProject(project)}
+                              aria-label={`Inspect ${project.title} case study`}
+                              className="relative flex-1 flex flex-col overflow-hidden rounded-xl border border-[var(--surface-border-strong)] bg-[#0e0d0c] text-left group/img shadow-xl shadow-black/20"
+                            >
+                              <div className="flex items-center justify-between px-3.5 py-2.5 border-b border-white/[0.08] bg-white/[0.03]">
+                                <div className="flex items-center gap-1.5">
+                                  <span className="w-2 h-2 rounded-full bg-white/25" />
+                                  <span className="w-2 h-2 rounded-full bg-white/15" />
+                                  <span className="w-2 h-2 rounded-full bg-white/10" />
+                                </div>
+                                <span className="font-mono text-[10px] text-stone-300 truncate max-w-[230px]">
+                                  ideasfeedback.krmangalam.edu.in
+                                </span>
+                                <span className="w-6" />
+                              </div>
+
+                              <div className="relative flex-1 aspect-[16/10] lg:aspect-auto lg:min-h-[300px] overflow-hidden">
+                                <LazyImage
+                                  src={project.image}
+                                  fallbackSrc={project.fallbackImage}
+                                  alt={project.title}
+                                  width={1200}
+                                  height={750}
+                                  wrapperClassName="w-full h-full"
+                                  className="group-hover/img:scale-[1.04] transition-transform duration-700 ease-out"
+                                />
+                                <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-black/15" />
+                                <DepthLayer
+                                  depth={22}
+                                  className="absolute bottom-3.5 left-3.5 right-3.5 flex items-center justify-between gap-2 pointer-events-none"
+                                >
+                                  <span className="font-mono text-[10px] uppercase tracking-widest text-white/85">
+                                    K.R. Mangalam University
+                                  </span>
+                                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-black/75 border border-white/15 backdrop-blur-md text-[11px] font-medium text-white group-hover/img:bg-amber-400 group-hover/img:text-black transition-colors">
+                                    <Eye className="w-3 h-3" />
+                                    Inspect
+                                  </span>
+                                </DepthLayer>
+                              </div>
+                            </button>
+                          </Tilt3D>
+                        </div>
+                      ) : (
+                        <Tilt3D maxTilt={5} perspective={1000} className="w-full">
                           <button
                             type="button"
                             onClick={() => openProject(project)}
                             aria-label={`Inspect ${project.title} case study`}
-                            className="relative flex-1 flex flex-col overflow-hidden rounded-xl border border-[var(--surface-border-strong)] bg-[#0e0d0c] text-left group/img"
+                            className="relative overflow-hidden text-left block w-full aspect-[16/10] border-b border-[var(--surface-border)]"
                           >
-                            <div className="flex items-center justify-between px-3.5 py-2.5 border-b border-white/[0.08] bg-white/[0.03]">
-                              <div className="flex items-center gap-1.5">
-                                <span className="w-2 h-2 rounded-full bg-white/25" />
-                                <span className="w-2 h-2 rounded-full bg-white/15" />
-                                <span className="w-2 h-2 rounded-full bg-white/10" />
-                              </div>
-                              <span className="font-mono text-[10px] text-stone-300 truncate max-w-[230px]">
-                                ideasfeedback.krmangalam.edu.in
+                            <LazyImage
+                              src={project.image}
+                              fallbackSrc={project.fallbackImage}
+                              alt={project.title}
+                              width={1000}
+                              height={625}
+                              wrapperClassName="w-full h-full"
+                              className="group-hover:scale-[1.05] transition-transform duration-700 ease-out"
+                            />
+                            <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/15 to-transparent opacity-85" />
+                            <div className="absolute top-3.5 left-3.5 flex flex-wrap items-center gap-2">
+                              <span className="px-2.5 py-1 rounded-full bg-black/70 border border-white/15 backdrop-blur-md font-mono text-[11px] text-amber-300">
+                                {project.index}
                               </span>
-                              <span className="w-6" />
+                              <span className="px-2.5 py-1 rounded-full bg-black/65 border border-white/10 backdrop-blur-md font-mono text-[11px] text-stone-200">
+                                {project.year}
+                              </span>
                             </div>
-
-                            <div className="relative flex-1 aspect-[16/10] lg:aspect-auto lg:min-h-[300px] overflow-hidden">
-                              <LazyImage
-                                src={project.image}
-                                fallbackSrc={project.fallbackImage}
-                                alt={project.title}
-                                width={1200}
-                                height={750}
-                                wrapperClassName="w-full h-full"
-                                className="group-hover/img:scale-[1.04] transition-transform duration-700 ease-out"
-                              />
-                              <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-black/15" />
-                              <div className="absolute bottom-3.5 left-3.5 right-3.5 flex items-center justify-between gap-2">
-                                <span className="font-mono text-[10px] uppercase tracking-widest text-white/85">
-                                  K.R. Mangalam University
-                                </span>
-                                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-black/75 border border-white/15 backdrop-blur-md text-[11px] font-medium text-white group-hover/img:bg-amber-400 group-hover/img:text-black transition-colors">
-                                  <Eye className="w-3 h-3" />
-                                  Inspect
-                                </span>
-                              </div>
+                            <div className="absolute bottom-3.5 right-3.5 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-black/75 border border-white/15 backdrop-blur-md text-xs font-medium text-white group-hover:bg-amber-400 group-hover:text-black transition-colors">
+                              <Eye className="w-3.5 h-3.5" />
+                              Case Study
                             </div>
                           </button>
-                        </div>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => openProject(project)}
-                          aria-label={`Inspect ${project.title} case study`}
-                          className="relative overflow-hidden text-left block w-full aspect-[16/10] border-b border-[var(--surface-border)]"
-                        >
-                          <LazyImage
-                            src={project.image}
-                            fallbackSrc={project.fallbackImage}
-                            alt={project.title}
-                            width={1000}
-                            height={625}
-                            wrapperClassName="w-full h-full"
-                            className="group-hover:scale-[1.05] transition-transform duration-700 ease-out"
-                          />
-                          <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/15 to-transparent opacity-85" />
-                          <div className="absolute top-3.5 left-3.5 flex flex-wrap items-center gap-2">
-                            <span className="px-2.5 py-1 rounded-full bg-black/70 border border-white/15 backdrop-blur-md font-mono text-[11px] text-amber-300">
-                              {project.index}
-                            </span>
-                            <span className="px-2.5 py-1 rounded-full bg-black/65 border border-white/10 backdrop-blur-md font-mono text-[11px] text-stone-200">
-                              {project.year}
-                            </span>
-                          </div>
-                          <div className="absolute bottom-3.5 right-3.5 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-black/75 border border-white/15 backdrop-blur-md text-xs font-medium text-white group-hover:bg-amber-400 group-hover:text-black transition-colors">
-                            <Eye className="w-3.5 h-3.5" />
-                            Case Study
-                          </div>
-                        </button>
+                        </Tilt3D>
                       )}
 
                       <div

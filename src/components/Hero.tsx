@@ -11,6 +11,8 @@ import {
   ScrollRule,
   STUDIO_EASE,
 } from './MotionPrimitives';
+import Tilt3D, { DepthLayer } from './Tilt3D';
+import WireframeCube3D from './WireframeCube3D';
 
 const useIstTime = () => {
   const [time, setTime] = useState('');
@@ -194,7 +196,7 @@ const Hero = ({ onOpenCommand }: HeroProps) => {
             </motion.div>
           </motion.div>
 
-          {/* Right — Magazine Editorial Portrait with Parallax */}
+          {/* Right — Magazine Editorial Portrait with Parallax + 3D Tilt & Sculpture */}
           <motion.div
             style={{ y: portraitY }}
             initial={{ opacity: 0, clipPath: 'inset(14% 0% 0% 0% round 16px)' }}
@@ -202,6 +204,12 @@ const Hero = ({ onOpenCommand }: HeroProps) => {
             transition={{ duration: 0.95, delay: 0.25, ease: STUDIO_EASE }}
             className="lg:col-span-4 max-w-xs sm:max-w-sm lg:max-w-none w-full mx-auto lg:mx-0 relative"
           >
+            {/* Floating 3D Architectural Wireframe Sculpture (desktop) */}
+            <WireframeCube3D
+              size={148}
+              className="hidden lg:block absolute -top-12 -left-14 z-0 opacity-75"
+            />
+
             {/* Subtle ambient halo behind portrait (desktop only, zero blur cost) */}
             <div
               aria-hidden="true"
@@ -211,33 +219,36 @@ const Hero = ({ onOpenCommand }: HeroProps) => {
                   'radial-gradient(circle, var(--glow-primary) 0%, transparent 68%)',
               }}
             />
-            <div className="group relative overflow-hidden rounded-2xl border border-[var(--surface-border-strong)] bg-[var(--surface-subtle)] shadow-2xl shadow-black/25">
-              <div className="aspect-[4/5] relative overflow-hidden">
-                <LazyImage
-                  src={profile.avatarWebp}
-                  fallbackSrc={profile.avatarFallback}
-                  alt={profile.name}
-                  width={640}
-                  height={800}
-                  eager
-                  priority="high"
-                  wrapperClassName="w-full h-full"
-                  className="object-top grayscale-[35%] contrast-[1.04] group-hover:grayscale-0 group-hover:scale-[1.04] transition-all duration-700 ease-out"
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-transparent opacity-85" />
-                <div className="absolute bottom-4 left-4 right-4 flex items-end justify-between text-white">
-                  <div>
-                    <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-white/70">
-                      B.Tech CSE · &apos;27
-                    </p>
-                    <p className="font-display text-sm font-medium">
-                      K.R. Mangalam Univ.
-                    </p>
-                  </div>
-                  <span className="font-mono text-[10px] text-amber-300">@Nishant28-sh</span>
+
+            <Tilt3D maxTilt={9} perspective={1100} className="relative z-10">
+              <div className="group relative overflow-hidden rounded-2xl border border-[var(--surface-border-strong)] bg-[var(--surface-subtle)] shadow-2xl shadow-black/25">
+                <div className="aspect-[4/5] relative overflow-hidden">
+                  <LazyImage
+                    src={profile.avatarWebp}
+                    fallbackSrc={profile.avatarFallback}
+                    alt={profile.name}
+                    width={640}
+                    height={800}
+                    eager
+                    priority="high"
+                    wrapperClassName="w-full h-full"
+                    className="object-top grayscale-[35%] contrast-[1.04] group-hover:grayscale-0 group-hover:scale-[1.04] transition-all duration-700 ease-out"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-transparent opacity-85" />
+                  <DepthLayer depth={28} className="absolute bottom-4 left-4 right-4 flex items-end justify-between text-white pointer-events-none">
+                    <div>
+                      <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-white/75">
+                        B.Tech CSE · &apos;27
+                      </p>
+                      <p className="font-display text-sm font-medium">
+                        K.R. Mangalam Univ.
+                      </p>
+                    </div>
+                    <span className="font-mono text-[10px] text-amber-300">@Nishant28-sh</span>
+                  </DepthLayer>
                 </div>
               </div>
-            </div>
+            </Tilt3D>
           </motion.div>
         </div>
 
